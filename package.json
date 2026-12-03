@@ -5,7 +5,7 @@
   "description": "eHARMONY pilot: MMEA digital HR claims and allowances (synthetic data only)",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "vite dev",

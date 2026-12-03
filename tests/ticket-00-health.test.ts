@@ -40,3 +40,11 @@ describe('ticket 0: health page data', () => {
     await expect(getHealth({ DATABASE_URL: 'not-a-url' }, ok)).rejects.toThrow(/postgres/)
   })
 })
+
+describe('ticket 0: health probe timeout', () => {
+  it('failure path: a hung database is reported unreachable after the timeout', async () => {
+    const hang = () => new Promise<void>(() => {})
+    const h = await getHealth({ DATABASE_URL: 'postgres://synthetic@example.invalid/db' }, hang, 50)
+    expect(h.database).toBe('unreachable')
+  })
+})

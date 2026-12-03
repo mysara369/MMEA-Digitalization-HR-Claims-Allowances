@@ -9,7 +9,6 @@ export interface BuildInfo {
   commit: string
   branch: string | null
   environment: DeployEnvironment
-  deploymentId: string | null
 }
 
 /**
@@ -26,6 +25,5 @@ export function getBuildInfo(env: ServerEnv): BuildInfo {
     commit: sha ? sha.slice(0, 7) : 'local',
     branch: env.VERCEL_GIT_COMMIT_REF ?? null,
     environment,
-    deploymentId: env.VERCEL_DEPLOYMENT_ID ?? null,
   }
 }

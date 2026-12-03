@@ -11,11 +11,9 @@ const serverEnvSchema = z.object({
     .refine((v) => v === '' || /^postgres(ql)?:\/\//.test(v), 'DATABASE_URL must be a postgres:// URL')
     .optional()
     .transform((v) => (v ? v : undefined)),
-  APP_ENV: z.string().trim().optional(),
   VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
   VERCEL_GIT_COMMIT_SHA: z.string().optional(),
   VERCEL_GIT_COMMIT_REF: z.string().optional(),
-  VERCEL_DEPLOYMENT_ID: z.string().optional(),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>

@@ -14,7 +14,7 @@ export default defineConfig({
       importProtection: {
         client: {
           files: ['**/src/server/**', '**/src/db/**', '**/src/adapters/**'],
-          specifiers: ['drizzle-orm', '@neondatabase/serverless'],
+          specifiers: [/^drizzle-orm(\/.*)?$/, /^@neondatabase\/serverless(\/.*)?$/],
         },
       },
     }),
