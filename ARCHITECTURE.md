@@ -1,8 +1,14 @@
-# ARCHITECTURE: eHARMONY pilot (draft v0.1)
+# ARCHITECTURE: eHARMONY pilot (draft v0.2)
 
 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR · Status: **draft, for review before the first ticket**
 Reads with: `BRIEF.md` (what and why), `AGENTS.md` (house rules), `PILOT-REFERENCE.md` (rules, KPIs, decisions, definition of done).
 Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and what runs where. Anything the brief asks for that this can't place yet is in §9.
+
+**Source of truth and alignment rule (v0.2).** This file is the source of truth for what gets built. `docs/TRACEABILITY.md` traces every brief goal and KPI → rule → section here → screen → ticket → test, and `TICKETS.md` indexes the tickets (GitHub Issues).
+1. Every ticket names the sections it builds, and its done-check comes from those sections.
+2. If a ticket needs something this file doesn't say, the same pull request updates this file.
+3. Any pull request that changes scope also updates `docs/TRACEABILITY.md` and the affected document (BRIEF, PILOT-REFERENCE, mockups).
+4. Every section has at least one ticket (§11). Anything without one stays in §9 as an open decision.
 
 ## 1. The shape in one picture
 
@@ -27,7 +33,7 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 ## 2. Boundaries that keep it from becoming a silo
 
 1. **HRMIS is the System of Record.** eHARMONY keeps only a read-only `personnel_ref` copy (service number, name, RC, grade, post) with `source` and `synced_at`. Nobody edits it in eHARMONY.
-2. **One personnel adapter interface**, `PersonnelSource` (`getByServiceNo`, `listByRc`). The pilot uses `MockHrmisAdapter`, which calls a mock HRMIS API (`/mock-hrmis/v1`) over HTTP, so the network boundary is real. A real HRMIS adapter replaces it later with no change to the domain code.
+2. **One personnel adapter interface**, `PersonnelSource` (`getByServiceNo`, `listByRc`, `getDependants`). The pilot uses `MockHrmisAdapter`, which calls a mock HRMIS API (`/mock-hrmis/v1`) over HTTP, so the network boundary is real. A real HRMIS adapter replaces it later with no change to the domain code. Dependants (for medical claims on a family member) are read from the HRMIS family record when the applicant fills in the form and are **not** copied into `personnel_ref`; the application keeps only the patient's relationship and name as submitted.
 3. **Outbound is designed, not wired.** Final outcomes that belong in HRMIS or with JPA (resignation recorded, pension file handed over, claim paid) write an `integration_outbox` row in an agreed format. In version 1, a person exports it (CSV/PDF handover pack). Nothing is sent to an external system.
 4. **API first.** The UI and `/api/v1` call the same domain services, so the API can't drift from the app. The OpenAPI spec is published with the code and is the core of the replication toolkit.
 5. **Field names map to HRMIS** where an HRMIS field exists. The mapping table lives in `docs/data-dictionary.md`.
@@ -45,7 +51,10 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 | Dashboard | HR management | Volume, TAT per stage, returns, amounts by service and RC. Totals only |
 | Audit trail | Auditor | Search by application, user or date; export |
 | Service rules admin | System admin | Edit checklist, route, entitlement; creates a new rule version |
-| Users and roles admin | System admin | Assign roles with RC and service scope |
+| Users and roles admin | System admin | Assign roles with RC and service scope; flags a verifier/approver conflict for the same RC and service |
+| Handover exports | System admin, HR | Lists `integration_outbox` records due to HRMIS, JPA or Finance; exports a CSV/PDF pack and marks it exported. **No mockup yet** (§9) |
+
+Notifications are a bell in the page header on every signed-in page (no separate page). The applicant's timeline sits inside "My applications".
 
 Applicant and approver pages are built for phones first.
 
@@ -63,27 +72,31 @@ All `/api/v1` routes require authentication and return only the fields the calle
 | `POST /applications/{id}/actions` | `verify`, `return`, `approve`, `reject`, `mark_paid`, `hand_over` | Only the role for the current step; never the applicant |
 | `GET /documents/{id}/link` | Short-lived signed link | Role and sensitivity check |
 | `GET /queue` | My pending work | Verifier, approver, Finance |
+| `GET /notifications`, `POST /notifications/{id}/read` | My in-app notifications | The recipient only |
+| `GET /me/dependants` | Dependants from the HRMIS family record, via the adapter | The signed-in applicant, for their own record only |
 | `GET /reports/tat`, `/reports/volume`, `/reports/amounts` | Dashboard data | Management |
 | `GET /audit` | Audit events | Auditor |
 | `PUT /admin/services/{id}/rules` | New rule version | System admin |
+| `GET /admin/users`, `PUT /admin/users/{id}/roles` | Role assignments with RC and service scope | System admin |
+| `GET /outbox`, `POST /outbox/export` | Handover records and export pack | System admin, HR |
 | `GET /mock-hrmis/v1/personnel/{serviceNo}` | Synthetic personnel | Internal (adapter only) |
 
-Status codes and errors follow book 4.5. Users see a helpful message; the detail goes to private logs, never with medical or personal data.
+The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes and errors follow book 4.5. Users see a helpful message; the detail goes to private logs, never with medical or personal data.
 
 ## 5. Tables (first draft, book 3.3)
 
 | Table | Holds | Notes |
 |---|---|---|
-| `responsibility_centres` | 34 RCs | Reference |
+| `responsibility_centres` | 34 RCs, with `location_type` (HQ, state base, remote station) | Reference. `location_type` feeds the accessibility KPI |
 | `personnel_ref` | Read-only copy from (mock) HRMIS | `source`, `synced_at` |
 | `users` | Sign-in identity → `personnel_ref` | Auth via Neon Auth (pilot) |
 | `role_assignments` | user, role, RC scope, service scope | Roles decided here, not in screens (book 3.6) |
 | `services` | The pilot services | |
-| `service_rule_versions` | Checklist, route, entitlement, SLA, `circular_ref`, `control_tag`, `effective_from` | **Versioned.** A rule change creates a new version and never edits the old one |
+| `service_rule_versions` | Checklist (each item with its `control_tag`), route, entitlement, SLA, `circular_ref`, which roles may open each document sensitivity, return reason codes, `effective_from` | **Versioned.** A rule change creates a new version and never edits the old one |
 | `route_steps` | order, role, allowed actions, SLA days | Belongs to a rule version |
 | `applications` | applicant, RC, service, **rule version at submit**, status, current step, `claimed_sen`, `approved_sen` | Whole sen (integers). Pinned to the rules in force when submitted |
-| `application_documents` | storage key, type, `sensitivity` (e.g. medical), size, hash | Files are never in the database |
-| `workflow_events` | application, actor, role, action, from → to status, comment, timestamp | **Append-only audit trail.** Also the source of every TAT figure |
+| `application_documents` | storage key, type, `sensitivity` (e.g. medical), size, hash, `page_count` | Files are never in the database. `page_count` feeds the paper-avoided KPI |
+| `workflow_events` | application, actor, role, action, from → to status, comment, `reason_code` (for returns and rejections), `channel` (phone or desktop), timestamp | **Append-only audit trail.** Also the source of every TAT figure |
 | `notifications` | recipient, event, read flag | In-app channel |
 | `guidelines` | Documents and links per service | Centralised references |
 | `integration_outbox` | Outcome records due to HRMIS or JPA, export status | Exported by hand in version 1 |
@@ -92,13 +105,16 @@ Status codes and errors follow book 4.5. Users see a helpful message; the detail
 **Database-level guards** (not just app code):
 - The app's database role has no `UPDATE` or `DELETE` on `workflow_events`, and a trigger rejects both.
 - Each status change and its `workflow_events` row are written in **one transaction**, with a row lock on the application, so two approvers can't act at once (book 3.5).
-- Check constraints: amounts ≥ 0; `approved_sen` ≤ the entitlement in the pinned rule version, where the rule has a cap.
+- Check constraints: amounts ≥ 0 and `approved_sen` ≤ `claimed_sen`. The cap from the pinned rule version lives in another table, so a plain check constraint can't see it: a trigger enforces `approved_sen` ≤ the entitlement where the rule has a cap, and the action transaction repeats the check.
 - The self-approval check (actor ≠ applicant) runs on the server and is repeated in the action transaction.
+- Separation of duties: one user can't hold both the verifier and approver role for the same RC and service. The admin screen refuses it and the action transaction checks that the approver did not verify the same application. *Proposed; confirm with HR and audit (§9).*
 
 ## 6. Workflow engine
 
 - A state machine driven by `route_steps` of the application's pinned rule version. Adding warm clothing (b2) or ceremonial attire (b1) should be **configuration plus seed data, not new code**. That's the test of this design.
 - Transitions allowed: Draft → Submitted → Under verification → (Returned ↺ Submitted) → Verified → Pending approval → Approved / Rejected → Sent to Finance or Handed over → Completed. Each service's route picks the steps it uses.
+- **Labels the user sees.** For claims (a, b2, b1), Completed is shown as **Paid** and is reached only by Finance's `mark_paid`. Verified moves straight to Pending approval when the route has an approver, so the mockups show "Pending approval" after "Verify". Each return and rejection needs a comment and a `reason_code` from the pinned rule version, which feeds the "why applications were returned" chart.
+- **Notifications.** Each transition notifies the applicant and the users who hold the next step's role in that RC and service scope (in-app, §7).
 - Every transition: check role and scope → check step order → write the status and the event in one transaction → queue notifications.
 - TAT per stage comes from the time between consecutive `workflow_events`, through SQL views. There's no separate metrics store.
 
@@ -135,9 +151,14 @@ No paid AI calls and no payments.
 3. The meaning of KP, KJ, PSM and PPSM. This decides the `role_assignments` roles (decision 5).
 4. TAT targets per service. SLA fields exist but stay empty (decision 6).
 5. Notification channel beyond in-app (decision 10).
-6. Scope of (c), (d) and (e). The engine supports a "hand over" end step, but those services aren't seeded until decided (decisions 1, 2).
+6. Scope of (c), (d) and (e). **Interim decision, 3 Dec 2026:** none is built in version 1's first tickets. Ticket 16 (no code) sets out the agency-side checklist and handover for resignation (d); sick leave (c) and pension (e) are deferred. The engine keeps the "hand over" end step, but none of them is seeded until decided (decisions 1, 2).
 7. Document retention and classification (decision 12).
 8. Sandbox for other agencies: same codebase, separate deployment, synthetic data, API keys. Planned after the pilot, not in the first tickets.
+9. Separation of duties between verifier and approver (§5): proposed, confirm with HR and audit (PILOT-REFERENCE decision 15).
+10. Return and rejection reason codes: a starter list is seeded per service; confirm with RC HR verifiers (decision 16).
+11. Accessibility KPI: device channel and RC location type are captured (§5), but the user survey is outside the system and runs with UAT.
+12. Handover exports page has no mockup yet. Add one before ticket 13 is built.
+13. Ceremonial attire (b1) eligibility after the JPA letter of 6 Aug 2026 (decision 4). Ticket 15 seeds b1 only once this is settled.
 
 ## 10. Repo layout (proposed)
 
@@ -151,3 +172,20 @@ No paid AI calls and no payments.
 /src/db            Drizzle schema, migrations, synthetic seed
 /tests             main path + failure path per ticket, incl. cross-user refusal
 ```
+
+## 11. Section to ticket map
+
+Every section has at least one ticket. Ticket numbers are the build order in `TICKETS.md`; each ticket is a GitHub Issue.
+
+| Section | Tickets |
+|---|---|
+| §1 Shape | 0 |
+| §2 Boundaries | 2, 13, 14 |
+| §3 Pages | 3, 5, 6, 10, 11, 12, 13 |
+| §4 Routes and API | 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 |
+| §5 Tables and guards | 1, 3, 4, 5, 6, 8, 12 |
+| §6 Workflow engine | 4, 7, 8, 9, 10, 11, 15 |
+| §7 Outside services | 0 (Neon, Vercel), 3 (Neon Auth), 6 (object storage), 10 (in-app notifications) |
+| §8 Environments | 0 |
+| §9 Open decisions | 16 (resignation scope); the rest are in PILOT-REFERENCE §4 |
+| §10 Repo layout | 0 |
