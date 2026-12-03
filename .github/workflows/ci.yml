@@ -1,0 +1,38 @@
+name: CI
+
+# Runs on every pull request and on main. Branch protection on main requires
+# the "checks" job to pass, so a PR with a failing test can't be merged (ticket 0).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: VITE_ secret check
+        run: npm run check:secrets
+      - name: Build (also generates the route tree)
+        run: npm run build
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
