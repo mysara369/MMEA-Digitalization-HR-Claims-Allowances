@@ -1,7 +1,7 @@
 # BRIEF: eHARMONY (MMEA Digital HR Claims & Allowances)  (one page, no more)
 
-Version 0.2 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
-Detail behind each line (rules, forms, KPIs, open decisions, build plan): `PILOT-REFERENCE.md`. House rules for the AI: `AGENTS.md`.
+Version 0.3 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
+Detail behind each line (rules, forms, KPIs, open decisions, build plan): `PILOT-REFERENCE.md`. House rules for the AI: `AGENTS.md`. How each goal traces to a ticket and a test: `docs/TRACEABILITY.md`.
 
 ## Purpose
 For: an MMEA officer posted to a state base or a remote maritime station, far from HQ, who has paid a medical bill and holds the receipt. They are one of 5,600 personnel across 34 responsibility centres, served by about 235 HR officers who route paper by hand.
@@ -17,7 +17,7 @@ In (version 1):
 - Status timeline and notifications for the applicant and the next actor
 - Append-only audit trail; dashboard (volume, TAT per stage, returns, amounts)
 - A documented API for every core resource; a mock HRMIS API serving synthetic personnel
-- Services, in build order: (a) medical expenses claim, (b2) warm clothing allowance, (b1) ceremonial attire. Then (c) sick leave, (d) resignation and (e) pension, **in the narrowed form Aisya decides** (PILOT-REFERENCE §4)
+- Services, in build order: (a) medical expenses claim, (b2) warm clothing allowance, (b1) ceremonial attire. (d) resignation is designed on paper first, agency side only (checklist and handover). (c) sick leave and (e) pension are deferred (PILOT-REFERENCE §4, decisions 1, 2)
 
 Out (not in version 1), with the reason:
 - Live HRMIS, iGFMAS or other central-system integration, because it needs JPA, JANM and MMEA ICT approval; revisit with pilot evidence and an agreement in place. Build the interface only, against the mock.

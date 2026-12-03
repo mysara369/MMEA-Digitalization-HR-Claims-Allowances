@@ -1,0 +1,87 @@
+# Traceability: goal → rule → architecture → screen → ticket → test
+
+Version 0.1 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
+Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisions), `ARCHITECTURE.md` (source of truth for the build), the screen mockups (eharmony-mockups.vercel.app), `TICKETS.md` (ticket index, GitHub Issues).
+
+**How to read it.** Each row runs from a goal or KPI in the brief to the rule behind it, the architecture section that builds it, the screen that shows it, the ticket that builds it and the test that proves it. A **blank or "GAP"** cell is a gap: fix it in the docs or log it as an open decision.
+**How to keep it true.** Any pull request that changes scope updates this file and the affected document in the same PR (ARCHITECTURE alignment rule, rule 3). Test names are planned names until the ticket is built; replace each with the real test file path when it merges.
+
+## A. Goals and KPIs
+
+| # | Goal or KPI (BRIEF / PILOT-REFERENCE §5) | Rule or decision | ARCHITECTURE | Screen | Ticket | Test (main path / failure path) |
+|---|---|---|---|---|---|---|
+| G1 | Officer knows what they're entitled to and which form to use | Rules and checklist come from the versioned rule in force; control tags per item (PR §1) | §3 Services, §5 `service_rule_versions`, `guidelines` | Services and guidelines | 4, 5 | Page shows the version in force from the DB / closed service refused |
+| G2 | Submit from a phone, no travel. KPI: accessibility | Server-side completeness check; file limits; synthetic data only | §3 New application, §4 submit routes, §7 storage | New application | 6 | Submit with PDF on phone → Submitted / missing document refused |
+| G3 | First submission complete. KPI: rework / return rate | Return needs a comment and a reason code (decision 16) | §5 `reason_code`, §6 | Application review (return); Dashboard "why returned" | 7, 11 | Return → applicant resubmits / return without reason refused |
+| G4 | "Where is my claim?" answered on screen. KPI: end-to-end TAT | Every state change writes a timestamped event | §3 My applications, §6 | My applications | 10 | Timeline shows every dated step / applicant B gets "not found" |
+| G5 | Applicant and next actor are told | In-app now; channel open (decision 10) | §6 notifications, §7 | Header bell (all screens) | 10 | One notification per transition / can't read others' |
+| G6 | Approve, reject or return on a phone | E-approval vs wet signature open (decision 11) | §3 Review, §6 | Application review | 8 | Approve on phone viewport / concurrent approval gets 409 |
+| G7 | Finance completes the timeline; eHARMONY never pays | BRIEF Out: payments | §6 `mark_paid`, §2.3 outbox | Application review (Finance) | 9 | Mark paid → Paid + outbox row / not-approved refused |
+| G8 | KPI: TAT per stage, by service and RC; admin burden | Targets open (decision 6); SLA fields stay empty | §6 TAT views | Dashboard | 11 | Seeded events give known TAT / non-management gets 403 |
+| G9 | KPI: budget data (amounts by service, RC, period) | Whole sen; approved ≤ entitlement | §5 amounts, §4 `/reports/amounts` | Dashboard | 1, 11 | Amounts report totals / no names in response |
+| G10 | KPI: auditability, 100% of actions with a complete audit event | Audit is append-only | §5 guards, §6 | Audit trail | 1, 11 | Every "Done means" action in the trail / UPDATE and DELETE refused |
+| G11 | Circular changes apply the same day (JPA 6 Aug 2026) | Rules live in DB config, versioned, never edited | §5, §3 rules admin | Service rules admin | 4, 12 | New version published, old apps keep pinned / mandatory control can't be removed |
+| G12 | KPI: accessibility by RC, location type and device | Survey runs with UAT, outside the system (§9 item 11) | §5 `channel`, `location_type` | Dashboard pilot evidence panel: **GAP, not in mockup** | 11 | Panel shows phone vs desktop by location type / totals only |
+| G13 | KPI: paper avoided | Pages uploaded is an estimate | §5 `page_count` | Dashboard pilot evidence panel: **GAP, not in mockup** | 6, 11 | Page count summed / no file contents read by reports |
+| G14 | No new silo: HRMIS is the System of Record | Read-only reference; never write outside | §2.1, §2.2, §2.5 | New application (details read-only); Users admin (people read-only) | 2 | Adapter returns synthetic officer / no write path exists |
+| G15 | A documented API for every core resource | API first; same domain services | §2.4, §4 | none (API) | 14 | Done-means via API / undocumented route fails contract test |
+| G16 | Outcomes handed over, never sent | Outbound designed, not wired (BRIEF Out: live integration) | §2.3, §3 Handover exports, §4 `/outbox` | Handover exports: **GAP, no mockup** (§9 item 12) | 9, 13 | Export pack has HRMIS field names / no outbound call |
+| G17 | (b2) and (b1) by configuration, not new code | Eligibility for (b1) open (decision 4) | §6 | Services and guidelines | 15 | b2 submit → Paid with no `src/server` change / above cap refused |
+| G18 | Resignation (d): agency-side checklist and handover only | Decisions 1, 17 | §9 item 6 | Services (listed, closed) | 16 | n/a: paper decision |
+| G19 | Sick leave (c) and pension (e) deferred | Decisions 1, 2 | §9 item 6 | Services (listed, closed) | none, deferred | n/a |
+| G20 | Safe sign-in | Generic errors; rate limits (book 4.4) | §3 Sign in, §5 `rate_limit_bucket`, §7 Neon Auth | Sign in | 3 | Each role lands home / same message for wrong password and unknown account; 429 over limit |
+| G21 | Every merge deploys; synthetic data only in every environment | Production gate; deploys by Aisya | §8, §10 | none | 0 | Merge deploys to pilot URL / failing test blocks merge |
+
+## B. Rules that must never break (BRIEF)
+
+| Rule | Where it's enforced | Ticket | Test |
+|---|---|---|---|
+| No one verifies or approves their own application | §5 self-approval check, repeated in the transaction | 7, 8 | Verifier/approver acting on own application refused |
+| Only the role mapped to a step can act on it | §3 role guard, §6 role and scope check | 3, 7, 8 | Other-RC verifier can't see or act; wrong role gets view-only |
+| Audit events are never edited or deleted | §5 no grant + trigger | 1 | UPDATE and DELETE on `workflow_events` refused |
+| An application never skips a step | §6 transitions from pinned `route_steps` | 4, 8 | Approve while Under verification refused |
+| Whole sen; approved ≤ entitlement | §5 check constraints + cap trigger | 1, 8 | Amount above cap refused at DB and server |
+| Never writes to HRMIS or any external system | §2.2, §2.3 | 2, 13 | No write method; no outbound call |
+| Synthetic data only, every environment | §8 | 0, 1, 2 | Seed check: only `SYN-` service numbers |
+| Applicants see only their own applications | §4 owner check | 6, 10 | Applicant B gets "not found" |
+| Medical documents only to roles that need them | §4 signed link after role and sensitivity check | 6, 9 | Finance refused a medical report link |
+| Dashboards show totals, never named medical detail | §3 Dashboard | 11 | Report responses contain no names or medical fields |
+| Verifier and approver are different people for the same RC and service | §5 separation of duties (proposed, decision 15) | 8, 12 | Conflicting role assignment refused |
+
+## C. Screens (mockups) → tickets
+
+| Screen | ARCHITECTURE §3 | Ticket |
+|---|---|---|
+| Sign in | yes | 3 |
+| Services and guidelines | yes | 5 |
+| New application | yes | 6 |
+| My applications (with timeline) | yes | 10 |
+| Work queue | yes | 7 (verifier), 8 (approver), 9 (Finance) |
+| Application review | yes | 7, 8, 9 |
+| Dashboard | yes | 11 |
+| Audit trail | yes | 11 |
+| Service rules admin | yes | 12 |
+| Users and roles admin | yes | 12 |
+| Header bell (notifications) | yes (note under §3) | 10 |
+| Handover exports | yes (added in v0.2) | 13. **Mockup missing** |
+
+## D. Gaps found in this pass (3 Dec 2026)
+
+**Fixed in the docs**
+1. The mockups read dependants from the HRMIS family record, but the adapter had no method for it. Added `getDependants` and `GET /me/dependants`, read on demand, not stored (ARCHITECTURE §2, §4).
+2. The rework KPI and the dashboard's "why returned" chart need a return reason, but the schema only had a free-text comment. Added `reason_code` (§5, §6).
+3. The accessibility and paper-avoided KPIs had nothing capturing them. Added `channel`, `location_type` and `page_count` (§5).
+4. The cap rule said "check constraint", which can't read another table in PostgreSQL. Now a trigger, repeated in the action transaction (§5).
+5. The mockups show a verifier/approver conflict check that the architecture didn't have. Added as a proposed separation-of-duties rule (§5) and decision 15.
+6. Status names differed: the brief and mockups say "Paid", the architecture says "Completed". §6 now says claims show Completed as Paid.
+7. The handover export (ticket 13) and in-app notifications (ticket 10) had no page or route. Added the Handover exports page and `/outbox`, `/notifications` routes (§3, §4).
+8. Control tags were on the rule version, but the mockup tags each checklist item. Moved to per item (§5).
+9. The aligned ticket list had no place for ceremonial attire (b1), which the brief builds third. Folded into ticket 15, gated on decision 4.
+10. The brief still listed sick leave, resignation and pension for build. Updated to the 3 Dec interim decision: resignation designed on paper (ticket 16), the other two deferred.
+
+**Still open (need a decision or later work)**
+- Decision 15: separation of duties between verifier and approver. Confirm with HR and audit.
+- Decision 16: return reason codes. Confirm with RC HR verifiers.
+- Decision 17: capstone framing of "5 HR services" now that three are built and one is designed on paper.
+- Mockups: add the Handover exports screen and the dashboard's pilot evidence panel (G12, G13, G16) before tickets 11 and 13.
+- Accessibility survey: runs with UAT, outside the system (ARCHITECTURE §9 item 11).

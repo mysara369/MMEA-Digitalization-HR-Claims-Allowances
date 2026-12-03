@@ -1,7 +1,7 @@
 # eHARMONY pilot reference
 
 Companion to BRIEF.md (what we build) and AGENTS.md (house rules). This file holds the detail: positioning, service rules, KPIs, open decisions, the tech stack and how we build.
-Version 0.2 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR. Build method follows the course book *Build With Me*.
+Version 0.3 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR. Build method follows the course book *Build With Me*.
 
 ## 1. Positioning (non-negotiable)
 - eHARMONY is an **agency-level transaction and service layer**, not an HR system. HRMIS stays the System of Record. Final outcomes (termination, pension award) are recorded in HRMIS and BPK.
@@ -38,8 +38,8 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 
 ## 4. Open decisions (owner: Aisya)
 **Scope**
-1. Pension (e) and resignation (d): limit to the agency side (checklist, completeness, KP approval for resignation, tracking, handover to JPA/HRMIS), or swap for real claims. Consider renaming the pilot "5 HR services". *Recommended: agency side only.*
-2. Sick leave (c): confirm HRMIS covers routine sick leave in APMM. *Recommended: narrow to >90 days, extended (KDN) and Tibi/Kusta/Barah.*
+1. Pension (e) and resignation (d): limit to the agency side (checklist, completeness, KP approval for resignation, tracking, handover to JPA/HRMIS), or swap for real claims. Consider renaming the pilot "5 HR services". *Recommended: agency side only.* **Interim, 3 Dec 2026:** no code for (d) or (e) in the first tickets. Ticket 16 is a paper scope decision for resignation (agency-side checklist and handover only); pension is deferred. Still open: how the capstone describes "5 HR services" when three are built and one is designed on paper (decision 17).
+2. Sick leave (c): confirm HRMIS covers routine sick leave in APMM. *Recommended: narrow to >90 days, extended (KDN) and Tibi/Kusta/Barah.* **Interim, 3 Dec 2026:** deferred; not built in version 1's first tickets.
 3. Coat (b3): find the governing circular or drop it.
 4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2026.
 5. Confirm what KP, KJ, PSM and PPSM stand for in APMM.
@@ -54,6 +54,11 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 12. Document retention period and security classification under MMEA ICT security policy.
 13. API style and any government interoperability standard MMEA ICT must follow.
 14. Reviewer model: which different model reviews every change (gate, §6).
+
+**Added with the alignment pass (3 Dec 2026), see `docs/TRACEABILITY.md`**
+15. Separation of duties: may one person hold both verifier and approver for the same RC and service? *Proposed: no.* Confirm with HR and audit.
+16. Return and rejection reason codes per service (feeds the rework KPI). A starter list is seeded; confirm with RC HR verifiers.
+17. Capstone framing: the topic says "5 selected HR services". Version 1 builds three claims (a, b2, b1) and designs resignation (d) on paper. Decide whether to describe the pilot as "3 built + 2 designed", or rename it.
 
 ## 5. KPIs and what the system must capture
 | KPI | Baseline | Captured by |
@@ -103,7 +108,7 @@ Each ticket has: one outcome in the user's words, acceptance criteria, what is o
 1. Close decisions 1–5, 8, 9 and 14.
 2. Ask the agent for a one-page architecture from BRIEF.md (pages, server routes, tables, outside services); check it against the brief.
 3. Schema first: personnel_ref, services, service_rules, route_steps, role_assignments, applications, application_documents, workflow_events (audit), notifications. Roles are decided in the schema.
-4. Split into tickets (a shop-sized first build is 8–15). Suggested first tickets: mock HRMIS API with synthetic personnel; sign-in and roles; service config tables seeded for (a); guideline and checklist page; submit with upload; verifier queue with return; approver action on phone; Finance mark-paid; applicant timeline; audit trail view; TAT dashboard.
+4. Split into tickets (a shop-sized first build is 8–15). **Done 3 Dec 2026:** 16 build tickets plus one scope ticket, indexed in `TICKETS.md` and traced in `docs/TRACEABILITY.md`. Suggested first tickets: mock HRMIS API with synthetic personnel; sign-in and roles; service config tables seeded for (a); guideline and checklist page; submit with upload; verifier queue with return; approver action on phone; Finance mark-paid; applicant timeline; audit trail view; TAT dashboard.
 5. Build service (a) end to end, run UAT, then add (b2) and (b1) as configuration, not new code.
 
 ## 8. Stakeholders
