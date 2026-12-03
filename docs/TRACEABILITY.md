@@ -30,7 +30,7 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 | G18 | Resignation (d): agency-side checklist and handover only | Decisions 1, 17 | §9 item 6 | Services (listed, closed) | 16 | n/a: paper decision |
 | G19 | Sick leave (c) and pension (e) deferred | Decisions 1, 2 | §9 item 6 | Services (listed, closed) | none, deferred | n/a |
 | G20 | Safe sign-in | Generic errors; rate limits (book 4.4) | §3 Sign in, §5 `rate_limit_bucket`, §7 Neon Auth | Sign in | 3 | Each role lands home / same message for wrong password and unknown account; 429 over limit |
-| G21 | Every merge deploys; synthetic data only in every environment | Production gate; deploys by Aisya | §8, §10 | none | 0 | Merge deploys to pilot URL / failing test blocks merge |
+| G21 | Every merge deploys; synthetic data only in every environment | Production gate; deploys by Aisya; no secret in a `VITE_` variable | §4 (`/health`), §8, §10 | Health page (`/health`), not in mockup: an ops page, not a user screen | 0 | `tests/ticket-00-health.test.ts` (pilot build shows version / unreachable DB reported without leaking) · `tests/ticket-00-vite-secrets.test.ts` (secret-looking `VITE_` fails) · manual: PR preview URL, merge → pilot `/health`, failing check blocks merge (`docs/DEPLOY.md`) |
 
 ## B. Rules that must never break (BRIEF)
 

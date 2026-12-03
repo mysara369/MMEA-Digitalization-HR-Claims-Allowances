@@ -80,6 +80,7 @@ All `/api/v1` routes require authentication and return only the fields the calle
 | `GET /admin/users`, `PUT /admin/users/{id}/roles` | Role assignments with RC and service scope | System admin |
 | `GET /outbox`, `POST /outbox/export` | Handover records and export pack | System admin, HR |
 | `GET /mock-hrmis/v1/personnel/{serviceNo}` | Synthetic personnel | Internal (adapter only) |
+| `GET /health` (page), `GET /api/health` | Build version, commit, environment and database reachability. Outside `/api/v1`; returns no personal data and never the connection string | Public (no sign-in), so a deploy can be checked from a phone (ticket 0) |
 
 The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes and errors follow book 4.5. Users see a helpful message; the detail goes to private logs, never with medical or personal data.
 
@@ -140,7 +141,9 @@ No paid AI calls and no payments.
 | Pilot | Neon main | **Synthetic only** | Aisya, by merging to main after smoke test and review |
 | MMEA production (real data) | Per MMEA ICT | Real | **Not in version 1.** Needs hosting and security approval |
 
-- Choose the nearest region for every hosted service (to be confirmed with MMEA ICT).
+- **Pipeline (ticket 0, details in `docs/DEPLOY.md`).** GitHub Actions runs the `checks` job on every pull request: VITE_ secret check, build, type check, lint, tests. Branch protection on `main` requires it. Vercel builds a preview per pull request (with its own Neon branch through the Neon integration) and deploys the pilot on merge to `main`. Vercel's "production" target is the pilot, never MMEA production.
+- **Secrets.** Server-only env vars, read per request in `src/server`. The build fails if any `VITE_` variable looks like a secret. The browser bundle can't import `src/server`, `src/db` or `src/adapters` (TanStack Start import protection).
+- Choose the nearest region for every hosted service (proposed: Singapore, Vercel `sin1` and Neon AWS `ap-southeast-1`; to be confirmed with MMEA ICT).
 - Migrations: generate a file and rehearse it on a Neon branch. Never `drizzle-kit push`. Export a backup before every pilot migration. Keep migrations additive so a rollback stays safe.
 - **Portability:** standard PostgreSQL, plain TypeScript, a Git repo and an OpenAPI spec. If MMEA ICT requires on-premise or a government cloud, the app moves; only the hosting adapters change.
 
@@ -164,13 +167,16 @@ No paid AI calls and no payments.
 
 ```
 /                  BRIEF.md  AGENTS.md  ARCHITECTURE.md  PILOT-REFERENCE.md
-                   CLAUDE.md (one line: "Read AGENTS.md"), added with the first code ticket
-/docs              data-dictionary.md  openapi.yaml
+                   CLAUDE.md (one line: "Read AGENTS.md"), added in ticket 0
+/docs              data-dictionary.md  openapi.yaml  DEPLOY.md
 /src/routes        pages and /api/v1 routes (thin)
+/src/functions     page server functions (thin; call /src/server)
 /src/server        domain services: applications, workflow, rules, audit, reports
 /src/adapters      personnel (mock HRMIS), storage, notifications
 /src/db            Drizzle schema, migrations, synthetic seed
 /tests             main path + failure path per ticket, incl. cross-user refusal
+/scripts           repo checks run by CI (e.g. the VITE_ secret check)
+/.github           CI workflow, PR template
 ```
 
 ## 11. Section to ticket map
