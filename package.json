@@ -17,7 +17,9 @@
     "check:secrets": "node scripts/check-vite-secrets.ts",
     "check": "npm run typecheck && npm run lint && npm run check:secrets && npm test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/db-seed.ts",
+    "test:db": "vitest run tests/ticket-01-schema-guards.test.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -31,6 +33,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -39,6 +42,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "nitro": "^3.0.260903-beta",
+    "pg": "^8.23.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
