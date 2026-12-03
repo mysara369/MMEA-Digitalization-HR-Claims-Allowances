@@ -1,7 +1,7 @@
 # Traceability: goal → rule → architecture → screen → ticket → test
 
 Version 0.1 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
-Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisions), `ARCHITECTURE.md` (source of truth for the build), the screen mockups (eharmony-mockups.vercel.app), `TICKETS.md` (ticket index, GitHub Issues).
+Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisions), `ARCHITECTURE.md` (source of truth for the build), the screen mockups (`mockups/eharmony-screens.html`, live at eharmony-mockups.vercel.app), `TICKETS.md` (ticket index, GitHub Issues).
 
 **How to read it.** Each row runs from a goal or KPI in the brief to the rule behind it, the architecture section that builds it, the screen that shows it, the ticket that builds it and the test that proves it. A **blank or "GAP"** cell is a gap: fix it in the docs or log it as an open decision.
 **How to keep it true.** Any pull request that changes scope updates this file and the affected document in the same PR (ARCHITECTURE alignment rule, rule 3). Test names are planned names until the ticket is built; replace each with the real test file path when it merges.

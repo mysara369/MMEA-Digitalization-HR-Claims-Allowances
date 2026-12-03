@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eHARMONY screen mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a review pack of a shipped-looking product, calm and exact
+   IDEA the pilot app itself, laid out like a design review board: device on the left, reviewer notes on the right
+   PICTURE the live, clickable screen in a phone or browser frame
+   COLOUR white ground, deep sea ink, maritime blue band, signal orange for the one action that matters
+   TYPE Archivo display + Inter text
+   LAYOUT laptop: band, screen nav, device + notes side by side; phone: the screen itself fills the width, notes below */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#07131b);--ink:light-dark(#0d2233,#e4edf3);--mute:light-dark(#4b6070,#9db1bf);
+--line:light-dark(#d6e0e7,#21374a);--panel:light-dark(#f1f5f8,#0e1f2c);--card:light-dark(#ffffff,#0b1a25);
+--sea:light-dark(#0a5f8a,#4aa8d8);--band:light-dark(#0a4a6b,#0a2a3d);--acc:light-dark(#c9470d,#ff8040);
+--ok:light-dark(#1d7337,#5cc882);--warn:light-dark(#8f5200,#f0b453);--bad:light-dark(#b42318,#ff8577);
+--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);
+--frame:light-dark(#0d2233,#2a4356)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.band{background:var(--band);color:#fff;padding:28px max(4vw,16px) 0}
+.band h1{font-size:clamp(28px,4vw,40px)}
+.band p{margin:6px 0 0;color:#cfe3ef;max-width:70ch;font-size:15px}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:18px 0 0;scrollbar-width:thin}
+.nav a{flex:none;color:#e5f1f8;text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-size:14px;font-weight:600;white-space:nowrap;min-height:44px;display:flex;align-items:center;gap:8px}
+.nav a small{font-weight:500;color:#9fc4d8;font-size:12px}
+.nav a:hover{background:#ffffff1a}
+.nav a.on{background:var(--bg);color:var(--ink)}
+.nav a.on small{color:var(--mute)}
+.wrap{padding:28px max(4vw,16px) 48px;max-width:1400px;margin:0 auto}
+.stage{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.stage.m{grid-template-columns:410px minmax(0,1fr)}}
+.notes h2{font-size:30px;margin-bottom:6px}
+.notes .who{color:var(--mute);margin:0 0 16px}
+.notes section{border-top:1px solid var(--line);padding:14px 0}
+.notes h3{font-size:16px;margin-bottom:6px}
+.notes ul{margin:0;padding-left:18px}.notes li{margin:4px 0}
+.stage:not(.m) .notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 28px}
+.stage:not(.m) .notes>div:first-child{grid-column:1/-1}
+.syn{font-size:13px;color:var(--mute)}
+/* phone frame */
+.phone{width:390px;max-width:100%;height:800px;border:11px solid var(--frame);border-radius:46px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);margin:0 auto;box-shadow:0 18px 40px -24px #0d223380}
+.sb{display:flex;justify-content:space-between;padding:8px 22px 4px;font-size:13px;font-weight:600}
+.scr{flex:1;overflow-y:auto;position:relative}
+.ab{position:sticky;top:0;z-index:2;background:var(--band);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px}
+.ab b{font-family:Archivo;font-size:18px;flex:1}
+.ab .av{width:34px;height:34px;border-radius:50%;background:#ffffff26;display:grid;place-items:center;font-size:13px;font-weight:700}
+.bell{position:relative;width:34px;height:34px;display:grid;place-items:center}
+.bell i{position:absolute;top:2px;right:2px;background:var(--acc);color:#fff;font-style:normal;font-size:11px;border-radius:9px;padding:0 5px}
+.tb{display:flex;border-top:1px solid var(--line);background:var(--card)}
+.tb a{flex:1;text-align:center;font-size:12px;padding:8px 4px 12px;color:var(--mute);text-decoration:none;min-height:52px}
+.tb a.on{color:var(--sea);font-weight:700}
+.tb svg{display:block;margin:0 auto 2px}
+.pad{padding:16px}
+@media(max-width:600px){.wrap{padding:16px 0 40px}.phone{border:0;border-radius:0;height:auto;box-shadow:none;width:100%}.phone .sb{display:none}.scr{overflow:visible}.notes{padding:0 16px}.desk{border-left:0;border-right:0;border-radius:0}}
+/* desktop frame */
+.desk{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.chrome{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.chrome i{width:11px;height:11px;border-radius:50%;background:var(--line);display:inline-block}
+.chrome span{flex:1;margin-left:10px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:3px 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:620px}
+.side{background:var(--band);color:#d7e8f2;padding:18px 12px;font-size:14px}
+.side b{display:block;font-family:Archivo;color:#fff;font-size:18px;margin:0 8px 18px}
+.side a{display:block;color:inherit;text-decoration:none;padding:9px 10px;border-radius:8px}
+.side a.on{background:#ffffff1f;color:#fff;font-weight:600}
+.side .me{margin-top:24px;border-top:1px solid #ffffff26;padding:12px 10px 0;font-size:13px}
+.main{padding:22px 24px 28px}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.side{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:10px}.side b{margin:0 10px 0 4px}.side .me{display:none}.main{padding:16px}}
+/* shared bits */
+.h{font-size:24px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 16px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:20px;white-space:nowrap;border:1px solid currentColor}
+.p-ok{color:var(--ok)}.p-warn{color:var(--warn)}.p-bad{color:var(--bad)}.p-sea{color:var(--sea)}.p-mute{color:var(--mute)}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--sea);border-color:var(--sea);color:#fff}
+:root[data-theme=dark] .btn.pri{color:#06202e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .btn.pri{color:#06202e}}
+.btn.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.bad{color:var(--bad);border-color:currentColor}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn.wide{width:100%}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
+input[type=text],input[type=password],input[type=date],input[type=number],input[type=search],select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);min-height:44px}
+textarea{min-height:80px;resize:vertical}
+.ro{background:var(--panel);border-radius:12px;padding:12px 14px;font-size:14px}
+.ro dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:6px 0 0}.ro dt{color:var(--mute)}.ro dd{margin:0;font-weight:600}
+.small{font-size:13px;color:var(--mute)}
+.chk{list-style:none;padding:0;margin:0}
+.chk li{display:flex;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;align-items:flex-start}
+.chk li:last-child{border:0}
+.dot{flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:800;margin-top:1px}
+.dot.y{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.doc{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.doc:last-child{border:0}
+.doc .ic{flex:none;width:34px;height:40px;border-radius:5px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:10px;font-weight:700;color:var(--mute)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{position:relative;padding:0 0 16px 28px}
+.tl li::before{content:"";position:absolute;left:8px;top:18px;bottom:0;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl li i{position:absolute;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:var(--sea);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--sea)}
+.tl li.r i{background:var(--warn);box-shadow:0 0 0 2px var(--warn)}
+.tl li.n i{background:var(--bg);box-shadow:0 0 0 2px var(--line)}
+.tl li.d i{background:var(--ok);box-shadow:0 0 0 2px var(--ok)}
+.tl b{display:block;font-size:15px}.tl span{font-size:13px;color:var(--mute)}
+.tl q{display:block;font-size:13px;margin-top:4px;background:var(--panel);padding:6px 10px;border-radius:8px;quotes:none}
+.seg{display:flex;gap:4px;background:var(--panel);border-radius:10px;padding:4px;margin-bottom:14px;overflow-x:auto}
+.seg button{flex:1;border:0;background:none;border-radius:7px;min-height:38px;font-size:14px;font-weight:600;color:var(--mute);cursor:pointer;white-space:nowrap;padding:0 10px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0002}
+.sticky{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px;z-index:2}
+.amt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.warnbox{border-left:4px solid var(--warn);background:var(--panel);padding:10px 12px;border-radius:0 10px 10px 0;font-size:14px;margin-bottom:12px}
+.errbox{border-left:4px solid var(--bad);background:var(--panel);padding:10px 12px;border-radius:0 10px 10px 0;font-size:14px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:1px solid var(--line);padding:8px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi span{font-size:13px;color:var(--mute)}.kpi b{display:block;font-family:Archivo;font-size:clamp(24px,3vw,32px);line-height:1.15}.kpi small{font-size:13px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;padding:5px 0}
+.track{display:flex;gap:2px;height:22px}
+.track div{border-radius:0;height:100%}.track div:first-child{border-radius:4px 0 0 4px}.track div:last-child{border-radius:0 4px 4px 0}.track div:only-child{border-radius:0 4px 4px 0}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0 8px}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 9px;border-radius:7px;z-index:9;display:none;max-width:240px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:14px;z-index:10;display:none;max-width:90vw}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--panel);white-space:nowrap}
+.svc{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.svc summary{padding:14px;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center}
+.svc summary::-webkit-details-marker{display:none}
+.svc .in{padding:0 14px 14px}
+.qi{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;cursor:pointer;background:var(--card);width:100%;text-align:left}
+.qi:hover{border-color:var(--sea)}
+.demo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.demo button{text-align:left;padding:8px 10px;font-size:13px;min-height:44px}
+.cb{display:flex;gap:10px;align-items:flex-start;font-weight:500;font-size:14px}
+.cb input{width:20px;height:20px;margin-top:1px;flex:none}
+@media(prefers-reduced-motion:no-preference){.scr>*,.main>*{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>eHARMONY screen mockups</h1>
+  <p>Ten clickable screens for the MMEA HR claims and allowances pilot, built around the medical expenses claim. Every name, number and amount is synthetic.</p>
+  <nav class="nav" id="nav"></nav>
+</header>
+<main class="wrap"><div class="stage" id="stage"></div></main>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rm=sen=>'RM '+(sen/100).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const CAP=300000; // sample entitlement cap in rule v3, whole sen
+
+const PEOPLE={
+ applicant:{name:'Kpl. Maritim Aiman Zulkifli',no:'SYN-40218',role:'Applicant',ini:'AZ'},
+ verifier:{name:'Pn. Siti Aminah Osman',no:'SYN-10377',role:'HR verifier',ini:'SA'},
+ approver:{name:'Kdr. Maritim Hafiz Rahman',no:'SYN-00912',role:'Approving officer',ini:'HR'},
+ finance:{name:'En. Lim Wei Jie',no:'SYN-20554',role:'Finance officer',ini:'LW'},
+ mgmt:{name:'Kept. Maritim Rosli Ahmad',no:'SYN-00105',role:'HR management',ini:'RA'},
+ auditor:{name:'Pn. Grace Lee Mei Ling',no:'SYN-30021',role:'Auditor',ini:'GL'},
+ admin:{name:'En. Faizal Ismail',no:'SYN-30410',role:'System admin',ini:'FI'}};
+
+const SCREENS=[
+ {id:'sign-in',t:'Sign in',g:'Everyone',m:1},
+ {id:'services',t:'Services and guidelines',g:'Everyone',m:1},
+ {id:'new',t:'New application',g:'Applicant',m:1},
+ {id:'mine',t:'My applications',g:'Applicant',m:1},
+ {id:'queue',t:'Work queue',g:'Officers',m:1},
+ {id:'review',t:'Application review',g:'Officers',m:1},
+ {id:'dashboard',t:'Dashboard',g:'Management',m:0},
+ {id:'audit',t:'Audit trail',g:'Auditor',m:0},
+ {id:'rules',t:'Service rules admin',g:'Admin',m:0},
+ {id:'users',t:'Users and roles admin',g:'Admin',m:0}];
+
+const ev=(t,app,who,role,action,from,to,comment)=>({t,app,who,role,action,from,to,comment:comment||''});
+const S={role:'applicant',qrole:'verifier',sel:'MED-2026-00163',mineSel:'MED-2026-00142',err:'',
+ draft:{patient:'',date:'',facility:'',ftype:'Government',receipt:'',amount:'',docs:{},decl:false},
+ audit:[],tick:0,ruleVer:3,assign:null,userSel:'SYN-10377',aq:''};
+
+const A=[
+ {id:'MED-2026-00142',svc:'Medical expenses',owner:'applicant',name:PEOPLE.applicant.name,rc:'RC-12',claimed:128450,approved:128450,status:'Paid',patient:'Self',facility:'Klinik Pakar Teluk (sample)',submitted:'12 Nov',
+  ev:[ev('12 Nov 2026 09:02','MED-2026-00142',PEOPLE.applicant.name,'Applicant','Submit','Draft','Under verification'),
+   ev('13 Nov 2026 10:15','MED-2026-00142',PEOPLE.verifier.name,'HR verifier','Return','Under verification','Returned','Receipt photo is cut off at the total. Please upload the full receipt.'),
+   ev('13 Nov 2026 20:41','MED-2026-00142',PEOPLE.applicant.name,'Applicant','Resubmit','Returned','Under verification'),
+   ev('14 Nov 2026 11:30','MED-2026-00142',PEOPLE.verifier.name,'HR verifier','Verify','Under verification','Pending approval'),
+   ev('18 Nov 2026 08:05','MED-2026-00142',PEOPLE.approver.name,'Approving officer','Approve RM 1,284.50','Pending approval','Sent to Finance'),
+   ev('27 Nov 2026 15:20','MED-2026-00142',PEOPLE.finance.name,'Finance officer','Mark paid','Sent to Finance','Paid')]},
+ {id:'MED-2026-00157',svc:'Medical expenses',owner:'applicant',name:PEOPLE.applicant.name,rc:'RC-12',claimed:35600,status:'Pending approval',patient:'Child: Adam Aiman',facility:'Hospital Daerah (sample)',submitted:'26 Nov',
+  ev:[ev('26 Nov 2026 13:10','MED-2026-00157',PEOPLE.applicant.name,'Applicant','Submit','Draft','Under verification'),
+   ev('28 Nov 2026 09:44','MED-2026-00157',PEOPLE.verifier.name,'HR verifier','Verify','Under verification','Pending approval')]},
+ {id:'WCL-2026-00031',svc:'Warm clothing allowance',owner:'applicant',name:PEOPLE.applicant.name,rc:'RC-12',claimed:0,status:'Returned',patient:'',facility:'',submitted:'29 Nov',
+  ev:[ev('29 Nov 2026 16:02','WCL-2026-00031',PEOPLE.applicant.name,'Applicant','Submit','Draft','Under verification'),
+   ev('2 Dec 2026 10:20','WCL-2026-00031',PEOPLE.verifier.name,'HR verifier','Return','Under verification','Returned','Posting order for the cold-climate duty is missing. Please attach it.')]},
+ {id:'MED-2026-00163',svc:'Medical expenses',owner:'x',name:'Lt. Maritim Nadia Kamal',rc:'RC-12',claimed:41200,status:'Under verification',patient:'Spouse: Ahmad Firdaus',facility:'Klinik Kesihatan (sample)',submitted:'2 Dec',
+  ev:[ev('2 Dec 2026 16:40','MED-2026-00163','Lt. Maritim Nadia Kamal','Applicant','Submit','Draft','Under verification')]},
+ {id:'MED-2026-00160',svc:'Medical expenses',owner:'x',name:'Lsk. Maritim Haziq Roslan',rc:'RC-12',claimed:215000,status:'Under verification',patient:'Self',facility:'Hospital Pakar Swasta (sample)',ftype:'Private',submitted:'30 Nov',
+  ev:[ev('30 Nov 2026 08:12','MED-2026-00160','Lsk. Maritim Haziq Roslan','Applicant','Submit','Draft','Under verification')]},
+ {id:'CER-2026-00012',svc:'Ceremonial attire',owner:'x',name:'Lt. Kdr. Maritim Farah Izzati',rc:'RC-12',claimed:0,status:'Under verification',patient:'',facility:'',submitted:'1 Dec',
+  ev:[ev('1 Dec 2026 11:05','CER-2026-00012','Lt. Kdr. Maritim Farah Izzati','Applicant','Submit','Draft','Under verification')]},
+ {id:'MED-2026-00149',svc:'Medical expenses',owner:'x',name:'Kpl. Maritim Daniel anak Jugah',rc:'RC-12',claimed:64000,status:'Pending approval',patient:'Self',facility:'Klinik Kesihatan (sample)',submitted:'24 Nov',
+  ev:[ev('24 Nov 2026 10:00','MED-2026-00149','Kpl. Maritim Daniel anak Jugah','Applicant','Submit','Draft','Under verification'),
+   ev('25 Nov 2026 15:31','MED-2026-00149',PEOPLE.verifier.name,'HR verifier','Verify','Under verification','Pending approval')]},
+ {id:'MED-2026-00138',svc:'Medical expenses',owner:'x',name:'Lsk. Maritim Kavitha Rajan',rc:'RC-12',claimed:98000,approved:98000,status:'Sent to Finance',patient:'Self',facility:'Hospital Daerah (sample)',submitted:'18 Nov',
+  ev:[ev('18 Nov 2026 09:20','MED-2026-00138','Lsk. Maritim Kavitha Rajan','Applicant','Submit','Draft','Under verification'),
+   ev('19 Nov 2026 14:02','MED-2026-00138',PEOPLE.verifier.name,'HR verifier','Verify','Under verification','Pending approval'),
+   ev('21 Nov 2026 07:55','MED-2026-00138',PEOPLE.approver.name,'Approving officer','Approve RM 980.00','Pending approval','Sent to Finance')]}];
+const byId=id=>A.find(a=>a.id===id);
+S.audit=[ev('1 Nov 2026 00:00','RULE medical v3',PEOPLE.admin.name,'System admin','Publish rule version 3','v2','v3','Checklist updated; effective 1 Nov 2026'),
+ ev('3 Nov 2026 09:30','USER SYN-10377',PEOPLE.admin.name,'System admin','Assign role','—','HR verifier · RC-12','Services a, b2, b1'),
+ ...A.flatMap(a=>a.ev)];
+const stepRole=s=>({'Under verification':'verifier','Pending approval':'approver','Sent to Finance':'finance'})[s]||null;
+const pillCls=s=>({'Paid':'p-ok','Completed':'p-ok','Returned':'p-warn','Rejected':'p-bad','Draft':'p-mute'})[s]||'p-sea';
+const holder=a=>({'Under verification':'HR verifier, RC-12','Pending approval':'Approving officer','Sent to Finance':'Finance, RC-12','Returned':'You (to correct)'})[a.status]||'Nobody, closed';
+const now=()=>{S.tick++;const m=10+S.tick;return '3 Dec 2026 '+(9+Math.floor(m/60))+':'+String(m%60).padStart(2,'0')};
+
+const ICON={svc:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h11l5 5v9H4z"/><path d="M8 12h8M8 16h5"/></svg>',
+ add:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+ list:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+ q:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v6H4zM4 14h16v6H4z"/></svg>',
+ bell:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+ lock:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" style="vertical-align:-2px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'};
+
+function phone(title,body,tabs,foot){
+ const p=PEOPLE[S.cur||'applicant'];
+ const tb=tabs==='app'?[['services','Services',ICON.svc],['new','New',ICON.add],['mine','My applications',ICON.list]]:tabs==='off'?[['queue','Work queue',ICON.q],['review','Review',ICON.svc],['services','Guidelines',ICON.list]]:[];
+ return `<div class="phone"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div><div class="scr">
+ ${title?`<div class="ab"><b>${title}</b><span class="bell" title="Notifications">${ICON.bell}${S.cur==='applicant'?'<i>2</i>':''}</span><span class="av" title="${esc(p.name)}">${p.ini}</span></div>`:''}
+ ${body}</div>${foot||''}${tb.length?`<nav class="tb">${tb.map(([h,l,i])=>`<a href="#${h}" class="${location.hash.slice(1)===h?'on':''}">${i}${l}</a>`).join('')}</nav>`:''}</div>`}
+function desk(url,active,body){
+ const p=PEOPLE[S.cur];
+ const links=[['dashboard','Dashboard'],['audit','Audit trail'],['rules','Service rules'],['users','Users and roles']];
+ return `<div class="desk"><div class="chrome"><i></i><i></i><i></i><span>eharmony-pilot.example/${url}</span></div><div class="app"><aside class="side"><b>eHARMONY</b>${links.map(([h,l])=>`<a href="#${h}" class="${h===active?'on':''}">${l}</a>`).join('')}<div class="me">${esc(p.name)}<br><span style="color:#9fc4d8">${p.role}</span></div></aside><div class="main">${body}</div></div></div>`}
+
+/* 1 Sign in */
+function signIn(){S.cur='applicant';
+ return phone('',`<div class="pad" style="padding-top:44px">
+ <div style="width:56px;height:56px;border-radius:14px;background:var(--band);display:grid;place-items:center;color:#fff;font:800 22px Archivo">eH</div>
+ <h2 style="font-size:32px;margin:18px 0 4px">Sign in to eHARMONY</h2><p class="sub">HR claims and allowances, pilot</p>
+ <form id="login"><label for="u">Service number or email</label><input id="u" type="text" autocomplete="username" placeholder="e.g. SYN-40218">
+ <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+ ${S.err?`<div class="errbox" role="alert">${S.err}</div>`:''}
+ <button class="btn pri wide" style="margin-top:16px">Sign in</button></form>
+ <p class="small" style="margin-top:8px">Forgot your password? Contact your RC HR office.</p>
+ <h3 style="font-size:15px;margin:22px 0 8px">Pilot test accounts</h3>
+ <div class="demo">${Object.entries(PEOPLE).map(([k,p])=>`<button class="btn" data-as="${k}">${p.role}<br><span class="small">${p.no}</span></button>`).join('')}</div>
+ <p class="small" style="margin-top:14px">Synthetic test accounts only. No real personnel data.</p></div>`)}
+
+/* 2 Services */
+function services(){S.cur=S.cur&&['verifier','approver','finance'].includes(S.cur)?S.cur:'applicant';
+ const sv=[
+  {c:'a',n:'Medical expenses claim',bm:'Tuntutan bayaran balik perubatan',st:'Open',ref:'PK-2024/20',open:1},
+  {c:'b2',n:'Warm clothing allowance',bm:'Elaun pakaian panas',st:'Open',ref:'PK-2024/19'},
+  {c:'b1',n:'Ceremonial attire allowance',bm:'Elaun pakaian istiadat',st:'Open',ref:'PK-2024/18',note:'Eligibility under review after the JPA letter of 6 Aug 2026.'},
+  {c:'c',n:'Extended sick leave',bm:'Cuti sakit lanjutan',st:'Scope pending'},
+  {c:'d',n:'Resignation',bm:'Peletakan jawatan',st:'Scope pending'},
+  {c:'e',n:'Pension file handover',bm:'Persaraan',st:'Scope pending'}];
+ return phone('Services',`<div class="pad"><p class="sub">Read the rules and checklist before you start, so your first submission is complete.</p>
+ <input type="search" id="svcq" placeholder="Search services" aria-label="Search services" style="margin-bottom:14px">
+ ${sv.map(s=>s.st!=='Open'?`<div class="svc" style="opacity:.6"><div style="padding:14px" class="row"><div class="sp"><b>${s.n}</b><div class="small">${s.bm}</div></div><span class="pill p-mute">${s.st}</span></div></div>`:
+ `<details class="svc" ${s.open?'open':''}><summary><div class="sp"><b>${s.n}</b><div class="small">${s.bm} · ${s.ref}</div></div><span class="pill p-ok">Open</span></summary><div class="in">
+ ${s.c==='a'?`<p class="small" style="margin-top:0">Rule version 3, in force since 1 Nov 2026</p>
+ <h3 style="font-size:15px;margin:8px 0 4px">Who can claim</h3><p style="margin:0;font-size:14px">Serving officers, for themselves and dependants recorded in HRMIS, for treatment not covered by direct billing.</p>
+ <h3 style="font-size:15px;margin:12px 0 4px">What you need</h3><ul class="chk">
+ <li><span class="dot"></span>Official receipt showing the total paid</li><li><span class="dot"></span>Claim form, Lampiran SR.2.1.1(J)</li><li><span class="dot"></span>Medical report or referral letter</li><li><span class="dot"></span>Lampiran SR.2.1.1(K), for private facilities only</li></ul>
+ <h3 style="font-size:15px;margin:12px 0 4px">Route</h3><p style="margin:0;font-size:14px">RC HR verifier → Approving officer → Finance (records payment)</p>
+ <h3 style="font-size:15px;margin:12px 0 4px">Rules and references</h3><p style="margin:0;font-size:14px">MyPPSM, Kemudahan Perubatan · Lampiran SR.2.1.1(J), (K), (L); SR.2.3.1</p>
+ <div class="row" style="margin-top:14px"><a class="btn pri" href="#new" style="display:inline-flex;align-items:center;text-decoration:none">Start a medical claim</a><span class="small">About 5 minutes</span></div>`
+ :`<p style="margin:0;font-size:14px">Checklist and route shown here in the same format. ${s.note?`<br><span class="pill p-warn" style="margin-top:6px">${s.note}</span>`:''}</p>`}
+ </div></details>`).join('')}
+ <p class="small">The content on this page comes from the service rules admin, so a circular change shows here the day it is published.</p></div>`,S.cur==='applicant'?'app':'off')}
+
+/* 3 New application */
+const DOCS=[{k:'receipt',n:'Official receipt',req:1},{k:'formJ',n:'Claim form, Lampiran SR.2.1.1(J)',req:1},{k:'report',n:'Medical report or referral letter',req:1,med:1},{k:'formK',n:'Lampiran SR.2.1.1(K)',req:'private'}];
+function missing(){const d=S.draft,m=[];
+ if(!d.patient)m.push('Who was treated');if(!d.date)m.push('Treatment date');if(!d.facility.trim())m.push('Clinic or hospital');if(!d.receipt.trim())m.push('Receipt number');
+ const n=Math.round(parseFloat(d.amount)*100);if(!(n>0))m.push('Amount claimed');else if(n>CAP)m.push('Amount is above the RM 3,000.00 sample cap');
+ DOCS.forEach(x=>{if((x.req===1||(x.req==='private'&&d.ftype==='Private'))&&!d.docs[x.k])m.push(x.n)});if(!d.decl)m.push('Declaration');return m}
+function chkHtml(){const m=missing();return m.length?`<div class="warnbox"><b>${m.length} item${m.length>1?'s':''} still needed</b><br>${m.map(esc).join(' · ')}</div>`:`<div class="warnbox" style="border-color:var(--ok)"><b>Ready to submit.</b> The server checks it again when you press Submit.</div>`}
+function newApp(){S.cur='applicant';const d=S.draft,p=PEOPLE.applicant;
+ const docRow=x=>{const f=d.docs[x.k],need=x.req===1||(x.req==='private'&&d.ftype==='Private');
+  return `<div class="doc"><span class="ic">${f?'PDF':'—'}</span><div class="sp"><b>${x.n}</b>${x.med?` <span class="tag">${ICON.lock} Medical</span>`:''}<div class="small">${f?esc(f):need?'Required':'Not needed for a government facility'}</div></div>
+  ${f?`<button class="btn" data-rm="${x.k}">Remove</button>`:`<label class="btn" style="margin:0;display:inline-flex;align-items:center;font-weight:600" ${need?'':'aria-disabled="true"'}>Add<input type="file" accept=".pdf,.jpg,.jpeg,.png" data-up="${x.k}" hidden ${need?'':'disabled'}></label>`}</div>`};
+ return phone('Medical claim',`<div class="pad">
+ <div class="ro"><div class="row"><b class="sp">Your details</b><span class="small">From HRMIS · synced 3 Dec, 06:00</span></div>
+ <dl><dt>Name</dt><dd>${p.name}</dd><dt>Service no.</dt><dd>${p.no}</dd><dt>RC</dt><dd>RC-12, Maritime Zone (sample)</dd><dt>Grade</dt><dd>KX19</dd></dl>
+ <div class="small" style="margin-top:6px">Wrong? Ask HR to correct it in HRMIS. eHARMONY can't edit it.</div></div>
+ <label for="pat">Who was treated</label><select id="pat" data-f="patient"><option value="">Choose</option>${['Self','Spouse: Nur Syafiqah','Child: Adam Aiman'].map(o=>`<option ${d.patient===o?'selected':''}>${o}</option>`).join('')}</select>
+ <div class="small" style="margin-top:4px">Dependants listed are the ones recorded in HRMIS.</div>
+ <label for="dt">Treatment date</label><input id="dt" type="date" data-f="date" value="${esc(d.date)}" max="2026-12-03">
+ <label for="ft">Facility type</label><select id="ft" data-f="ftype">${['Government','Private'].map(o=>`<option ${d.ftype===o?'selected':''}>${o}</option>`).join('')}</select>
+ <label for="fc">Clinic or hospital</label><input id="fc" type="text" data-f="facility" value="${esc(d.facility)}">
+ <label for="rc">Receipt number</label><input id="rc" type="text" data-f="receipt" value="${esc(d.receipt)}">
+ <label for="am">Amount claimed (RM)</label><input id="am" type="number" inputmode="decimal" step="0.01" min="0" data-f="amount" value="${esc(d.amount)}" placeholder="0.00">
+ <h3 style="font-size:16px;margin:20px 0 4px">Documents</h3><p class="small" style="margin:0 0 4px">PDF, JPG or PNG, up to 5 MB each. A clear phone photo is fine.</p>
+ ${DOCS.map(docRow).join('')}
+ <label class="cb" style="margin-top:16px"><input type="checkbox" data-f="decl" ${d.decl?'checked':''}>I declare this claim is true and has not been claimed elsewhere.</label>
+ <div id="chk" style="margin-top:14px">${chkHtml()}</div>
+ <button class="btn" data-fill style="margin-bottom:12px">Fill with sample data</button></div>`,'app',
+ `<div class="sticky row"><button class="btn" data-draft>Save draft</button><button class="btn go sp" id="sub" data-submit ${missing().length?'disabled':''}>Submit claim</button></div>`)}
+
+/* 4 My applications */
+function mine(){S.cur='applicant';const my=A.filter(a=>a.owner==='applicant');const a=byId(S.mineSel)||my[0];
+ const route=['Under verification','Pending approval','Sent to Finance','Paid'];
+ const done=new Set(a.ev.map(e=>e.to));const left=route.filter(r=>!done.has(r)&&a.status!=='Paid'&&a.status!=='Rejected');
+ return phone('My applications',`<div class="pad">
+ ${my.some(x=>x.status==='Returned')?`<div class="warnbox"><b>Action needed:</b> ${my.filter(x=>x.status==='Returned').map(x=>x.id).join(', ')} was returned for correction.</div>`:''}
+ ${my.map(x=>`<button class="qi" data-mine="${x.id}" style="${x.id===a.id?'border-color:var(--sea);border-width:2px':''}"><div class="row"><b class="sp">${x.svc}</b><span class="pill ${pillCls(x.status)}">${x.status}</span></div>
+ <div class="small">${x.id} · submitted ${x.submitted}${x.claimed?' · <span class="amt">'+rm(x.claimed)+'</span>':''}</div></button>`).join('')}
+ <div class="card" style="margin-top:16px"><div class="row"><h3 class="sp" style="font-size:18px">${a.id}</h3><span class="pill ${pillCls(a.status)}">${a.status}</span></div>
+ <p class="small" style="margin:4px 0 12px">With: <b>${holder(a)}</b>${a.approved?` · approved <span class="amt">${rm(a.approved)}</span>`:''}</p>
+ <ol class="tl">${a.ev.map(e=>`<li class="${e.to==='Returned'?'r':e.to==='Paid'?'d':''}"><i></i><b>${e.action.replace(/ RM.*/,'')==='Submit'?'Submitted':e.to==='Returned'?'Returned for correction':e.action==='Resubmit'?'Resubmitted':e.to==='Pending approval'?'Verified, sent for approval':e.to==='Sent to Finance'?'Approved, sent to Finance':e.to==='Paid'?'Paid':e.to}</b><span>${e.t} · ${esc(e.role)}</span>${e.comment?`<q>${esc(e.comment)}</q>`:''}</li>`).join('')}
+ ${left.map(r=>`<li class="n"><i></i><b style="color:var(--mute)">${r==='Paid'?'Payment recorded':r}</b><span>Not yet</span></li>`).join('')}</ol>
+ ${a.status==='Returned'?`<button class="btn go wide" data-fix="${a.id}">Fix and resubmit</button>`:''}
+ ${a.status==='Paid'?`<p class="small" style="margin:0">Submission to payment: 15 days. Payment was made through the Finance system; eHARMONY records it.</p>`:''}</div></div>`,'app')}
+
+/* 5 Work queue */
+const ROLEK=['verifier','approver','finance'];
+function roleSeg(){return `<div class="seg" role="tablist">${ROLEK.map(k=>`<button class="${S.qrole===k?'on':''}" data-qr="${k}">${{verifier:'Verifier',approver:'Approver',finance:'Finance'}[k]}</button>`).join('')}</div>`}
+function queue(){S.cur=S.qrole;const items=A.filter(a=>stepRole(a.status)===S.qrole);
+ return phone('Work queue',`<div class="pad">${roleSeg()}
+ <p class="small" style="margin:0 0 12px">Showing as ${esc(PEOPLE[S.qrole].name)}. Scope: RC-12 · medical, warm clothing, ceremonial attire.</p>
+ ${items.length?items.map(a=>{const last=a.ev[a.ev.length-1];return `<button class="qi" data-open="${a.id}"><div class="row"><b class="sp">${esc(a.name)}</b>${a.claimed?`<b class="amt">${rm(a.claimed)}</b>`:''}</div>
+ <div class="small">${a.id} · ${a.svc}</div><div class="row" style="margin-top:6px"><span class="pill ${pillCls(a.status)}">${a.status}</span><span class="small">Waiting since ${last.t.replace(' 2026','')}</span>${a.ftype==='Private'?'<span class="tag">Private facility</span>':''}</div></button>`}).join('')
+ :`<div class="card" style="text-align:center;padding:28px"><b>Nothing waiting for you</b><p class="small" style="margin:4px 0 0">New items arrive here when they reach your step.</p></div>`}
+ <p class="small">Only items at your role's step, in your RC and services, appear here. The server applies the same filter to the API.</p></div>`,'off')}
+
+/* 6 Review */
+function review(){S.cur=S.qrole;const a=byId(S.sel);const me=S.qrole;const canAct=stepRole(a.status)===me;
+ const docs=[{n:'Official receipt',f:'receipt_'+a.id.slice(-3)+'.jpg'},{n:'Lampiran SR.2.1.1(J)',f:'borang_J.pdf'},{n:'Medical report',f:'laporan_perubatan.pdf',med:1}].concat(a.ftype==='Private'?[{n:'Lampiran SR.2.1.1(K)',f:'borang_K.pdf'}]:[]);
+ const acts={verifier:[['return','Return','btn'],['verify','Verify and forward','btn pri']],approver:[['reject','Reject','btn bad'],['return','Return','btn'],['approve','Approve','btn go']],finance:[['paid','Mark paid','btn pri']]}[me];
+ return phone('Review',`<div class="pad">${roleSeg()}
+ <div class="row"><h2 class="sp" style="font-size:22px">${a.id}</h2><span class="pill ${pillCls(a.status)}">${a.status}</span></div>
+ <p class="small" style="margin:2px 0 12px">${a.svc} · pinned to rule version 3</p>
+ <div class="ro"><dl><dt>Applicant</dt><dd>${esc(a.name)}</dd><dt>RC</dt><dd>${a.rc}</dd><dt>Patient</dt><dd>${esc(a.patient||'—')}</dd><dt>Facility</dt><dd>${esc(a.facility||'—')}</dd>
+ <dt>Claimed</dt><dd class="amt">${a.claimed?rm(a.claimed):'Per rule'}</dd>${a.approved?`<dt>Approved</dt><dd class="amt">${rm(a.approved)}</dd>`:''}</dl>
+ ${a.claimed?`<div class="small" style="margin-top:6px">Entitlement check: ${a.claimed<=CAP?'within':'above'} the ${rm(CAP)} cap in rule v3 (sample figure).</div>`:''}</div>
+ <h3 style="font-size:16px;margin:16px 0 2px">Documents</h3>
+ ${docs.map(d=>d.med&&me==='finance'?`<div class="doc"><span class="ic">${ICON.lock}</span><div class="sp"><b>${d.n}</b><div class="small">Hidden for Finance. Not needed to record payment.</div></div></div>`
+ :`<div class="doc"><span class="ic">${d.f.endsWith('pdf')?'PDF':'JPG'}</span><div class="sp"><b>${d.n}</b>${d.med?` <span class="tag">${ICON.lock} Medical</span>`:''}<div class="small">${d.f}</div></div><button class="btn" data-view="${esc(d.n)}">View</button></div>`).join('')}
+ <h3 style="font-size:16px;margin:16px 0 8px">History</h3>
+ <ol class="tl">${a.ev.map(e=>`<li class="${e.to==='Returned'?'r':''}"><i></i><b>${esc(e.action)}</b><span>${e.t} · ${esc(e.who)}</span>${e.comment?`<q>${esc(e.comment)}</q>`:''}</li>`).join('')}</ol>
+ ${canAct?`${me==='approver'?`<label for="apamt">Approved amount (RM)</label><input id="apamt" type="number" step="0.01" value="${(a.claimed/100).toFixed(2)}">`:''}
+ <label for="cm">Comment <span class="small">(required to return or reject)</span></label><textarea id="cm" placeholder="Tell the applicant exactly what to fix"></textarea><div id="aerr"></div>`
+ :`<div class="warnbox">You can view this application but not act on it. It is waiting for the ${holder(a).toLowerCase()} step.</div>`}</div>`,'off',
+ canAct?`<div class="sticky row">${acts.map(([k,l,c])=>`<button class="${c} sp" data-act="${k}">${l}</button>`).join('')}</div>`:'')}
+
+/* 7 Dashboard */
+const TAT=[['Medical expenses',2.1,1.8,5.2],['Warm clothing',1.6,2.4,4.0],['Ceremonial attire',2.8,3.1,4.6]];
+const RCV=[['RC-12',38],['RC-03',31],['RC-07',27],['RC-21',22],['RC-15',19],['RC-09',16],['RC-30',14],['26 other RCs',47]];
+const AMT=[['Medical expenses',13842000],['Warm clothing',3150000],['Ceremonial attire',1650000]];
+function dashboard(){S.cur='mgmt';const max=Math.max(...TAT.map(r=>r[1]+r[2]+r[3]));const vmax=Math.max(...RCV.map(r=>r[1]));const amax=Math.max(...AMT.map(r=>r[1]));const st=['Verification','Approval','Finance'];
+ return desk('dashboard','dashboard',`<div class="row" style="align-items:flex-end;margin-bottom:14px"><div class="sp"><h2 class="h" style="font-size:clamp(24px,3vw,32px)">Finance is the slowest stage for every service</h2><p class="sub" style="margin:0">November 2026 · all 34 RCs · pilot services a, b2, b1</p></div>
+ <select aria-label="Period" style="width:auto"><option>Nov 2026</option><option>Oct 2026</option></select><select aria-label="RC" style="width:auto"><option>All RCs</option><option>RC-12</option></select></div>
+ <div class="kpis"><div class="kpi"><span>Applications submitted</span><b>214</b><small>+38 on Oct</small></div><div class="kpi"><span>Median submit to paid</span><b>9.1 days</b><small>Paper baseline about 30 days</small></div>
+ <div class="kpi"><span>Returned for correction</span><b>12%</b><small>26 of 214 · top reason: unclear receipt</small></div><div class="kpi"><span>Amount approved</span><b class="amt">${rm(AMT.reduce((s,r)=>s+r[1],0)).replace('.00','')}</b><small>Medical is 74%</small></div></div>
+ <div class="g2"><div class="card"><h3 style="font-size:17px">Median days in each stage</h3><div class="lg">${st.map((s,i)=>`<span><i style="background:var(--s${i+1})"></i>${s}</span>`).join('')}</div>
+ ${TAT.map(r=>`<div class="bar"><span>${r[0]}</span><div class="track">${[1,2,3].map(i=>`<div data-tip="${r[0]} · ${st[i-1]}: ${r[i]} days" style="width:${r[i]/max*100}%;background:var(--s${i})"></div>`).join('')}</div><b class="amt">${(r[1]+r[2]+r[3]).toFixed(1)} d</b></div>`).join('')}
+ <p class="small" style="margin:8px 0 0">Measured from workflow events. No TAT targets are set yet (decision 6).</p></div>
+ <div class="card"><h3 style="font-size:17px">Applications by RC</h3><p class="small" style="margin:2px 0 8px">Top 7 RCs and the rest grouped</p>
+ ${RCV.map(r=>`<div class="bar"><span>${r[0]}</span><div class="track"><div data-tip="${r[0]}: ${r[1]} applications" style="width:${r[1]/vmax*100}%;background:var(--sea)"></div></div><b class="amt">${r[1]}</b></div>`).join('')}</div>
+ <div class="card"><h3 style="font-size:17px">Amount approved by service</h3><p class="small" style="margin:2px 0 8px">For budget planning; totals only</p>
+ ${AMT.map(r=>`<div class="bar"><span>${r[0]}</span><div class="track"><div data-tip="${r[0]}: ${rm(r[1])}" style="width:${r[1]/amax*100}%;background:var(--sea)"></div></div><b class="amt">${rm(r[1]).replace('.00','')}</b></div>`).join('')}</div>
+ <div class="card"><h3 style="font-size:17px">Why applications were returned</h3><table><tbody>${[['Receipt unclear or cut off',11],['Form J missing a signature',7],['Dependant not in HRMIS record',4],['Posting order missing (b2)',3],['Other',1]].map(r=>`<tr><td>${r[0]}</td><td class="n amt">${r[1]}</td></tr>`).join('')}</tbody></table></div></div>
+ <details style="margin-top:6px"><summary class="small" style="cursor:pointer">Table view of stage times</summary><div class="scroll"><table><thead><tr><th>Service</th>${st.map(s=>`<th class="n">${s}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${TAT.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td class="n">${(r[1]+r[2]+r[3]).toFixed(1)}</td></tr>`).join('')}</tbody></table></div></details>
+ <p class="small">Synthetic figures. Dashboards show totals only, never names or medical detail.</p>`)}
+
+/* 8 Audit */
+function audit(){S.cur='auditor';const q=S.aq.toLowerCase();const rows=S.audit.filter(e=>!q||Object.values(e).join(' ').toLowerCase().includes(q)).slice().reverse();
+ return desk('audit','audit',`<h2 class="h">Audit trail</h2><p class="sub">Every action, who did it, in what role and when. Events can't be edited or deleted.</p>
+ <div class="row" style="margin-bottom:12px"><input type="search" id="aq" value="${esc(S.aq)}" placeholder="Application, person or date, e.g. MED-2026-00142" aria-label="Search audit events" style="flex:1 1 260px"><button class="btn" data-csv>Copy as CSV</button></div>
+ <p class="small" style="margin:0 0 8px">${rows.length} event${rows.length===1?'':'s'}</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Record</th><th>Who</th><th>Role</th><th>Action</th><th>Status change</th><th>Comment</th></tr></thead><tbody>
+ ${rows.map(e=>`<tr><td data-l="When" style="white-space:nowrap">${esc(e.t)}</td><td data-l="Record"><button class="btn" style="min-height:32px;padding:0 8px;font-size:13px" data-aq="${esc(e.app)}">${esc(e.app)}</button></td><td data-l="Who">${esc(e.who)}</td><td data-l="Role">${esc(e.role)}</td><td data-l="Action">${esc(e.action)}</td><td data-l="Status change">${esc(e.from)} → ${esc(e.to)}</td><td data-l="Comment">${esc(e.comment)}</td></tr>`).join('')}
+ </tbody></table></div>`)}
+
+/* 9 Rules admin */
+const CHK=[['Official receipt','Mandatory control',1],['Claim form, Lampiran SR.2.1.1(J)','Mandatory control',1],['Medical report or referral letter','Configurable control',1],['Lampiran SR.2.1.1(K), private facility','Mandatory control',1],['Head of department endorsement on paper','Inherited practice',0]];
+function rules(){S.cur='admin';const v=S.ruleVer;
+ return desk('admin/services/medical/rules','rules',`<div class="row" style="align-items:flex-start"><div class="sp"><h2 class="h">Medical expenses claim rules</h2><p class="sub">Editing a draft of version ${v+1}. Version ${v} stays in force until this is published.</p></div>
+ <div class="row">${Array.from({length:v},(_,i)=>`<span class="pill ${i+1===v?'p-ok':'p-mute'}">v${i+1}${i+1===v?' in force':''}</span>`).join('')}<span class="pill p-sea">v${v+1} draft</span></div></div>
+ <div class="g2"><div class="card"><h3 style="font-size:17px">Document checklist</h3><div class="scroll"><table><thead><tr><th>Item</th><th>Control type</th><th>Required</th></tr></thead><tbody>
+ ${CHK.map((c,i)=>`<tr><td>${c[0]}</td><td><select aria-label="Control type for ${c[0]}" style="min-width:12em">${['Mandatory control','Configurable control','Inherited practice','Digital redesign opportunity'].map(o=>`<option ${o===c[1]?'selected':''}>${o}</option>`).join('')}</select></td><td><input type="checkbox" aria-label="Required" ${c[2]?'checked':''} ${c[1]==='Mandatory control'?'disabled title="Mandatory JPA/JANM controls cannot be removed"':''} style="width:22px;height:22px"></td></tr>`).join('')}</tbody></table></div>
+ <p class="small" style="margin:8px 0 0">Mandatory controls are locked on. The paper endorsement is tagged inherited practice and switched off in this draft as a redesign proposal.</p></div>
+ <div class="card"><h3 style="font-size:17px">Route</h3><div class="scroll"><table><thead><tr><th>Step</th><th>Role</th><th>Allowed actions</th><th class="n">SLA days</th></tr></thead><tbody>
+ ${[['1','HR verifier (RC)','Verify, return'],['2','Approving officer (KP?)','Approve, return, reject'],['3','Finance officer','Mark paid']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="n"><input type="number" aria-label="SLA days" placeholder="—" style="width:5em;min-height:36px;padding:4px 8px"></td></tr>`).join('')}</tbody></table></div>
+ <p class="small" style="margin:8px 0 0">SLA left empty until targets are agreed with HR and Finance (decision 6). KP to be confirmed (decision 5).</p></div>
+ <div class="card"><h3 style="font-size:17px">Entitlement and references</h3><label for="cap">Cap per claim (RM)</label><input id="cap" type="number" value="3000.00" step="0.01"><p class="small" style="margin:4px 0 0">Sample figure. Stored in whole sen; the server refuses any approval above it.</p>
+ <label for="circ">Circular references</label><input id="circ" type="text" value="MyPPSM Kemudahan Perubatan; Lampiran SR.2.1.1(J),(K),(L); SR.2.3.1">
+ <label for="eff">Effective from</label><input id="eff" type="date" value="2027-01-01"></div>
+ <div class="card"><h3 style="font-size:17px">Publish</h3><p style="font-size:14px;margin:0 0 10px">Applications already submitted keep the version they were submitted under. New ones use v${v+1} from the effective date.</p>
+ <label for="why">Reason for change</label><textarea id="why">Remove paper endorsement step; approval now recorded in eHARMONY.</textarea>
+ <div class="row" style="margin-top:12px"><button class="btn">Save draft</button><button class="btn go" data-pub>Publish version ${v+1}</button></div></div></div>`)}
+
+/* 10 Users and roles */
+const USERS=[{no:'SYN-10377',name:PEOPLE.verifier.name,post:'Pegawai Sumber Manusia, RC-12',as:[['HR verifier','RC-12','a, b2, b1']]},
+ {no:'SYN-00912',name:PEOPLE.approver.name,post:'Pegawai Pemerintah, RC-12',as:[['Approving officer','RC-12','a, b2']]},
+ {no:'SYN-20554',name:PEOPLE.finance.name,post:'Pegawai Kewangan, RC-12',as:[['Finance officer','RC-12','a, b2, b1']]},
+ {no:'SYN-10412',name:'En. Mohd Syukri Azmi',post:'Pembantu Tadbir, RC-03',as:[]},
+ {no:'SYN-30021',name:PEOPLE.auditor.name,post:'Juruaudit Dalam, HQ',as:[['Auditor','All RCs','All']]}];
+function users(){S.cur='admin';const u=USERS.find(x=>x.no===S.userSel);
+ return desk('admin/users','users',`<h2 class="h">Users and roles</h2><p class="sub">People come from the HRMIS reference. Here you only decide what each person may do, where, and for which services.</p>
+ <div class="g2" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div><input type="search" placeholder="Search name or service no." aria-label="Search users" style="margin-bottom:10px">
+ ${USERS.map(x=>`<button class="qi" data-user="${x.no}" style="${x.no===u.no?'border-color:var(--sea);border-width:2px':''}"><b>${esc(x.name)}</b><div class="small">${x.no} · ${esc(x.post)}</div><div class="row" style="margin-top:4px">${x.as.length?x.as.map(r=>`<span class="tag">${r[0]} · ${r[1]}</span>`).join(''):'<span class="small">No role yet</span>'}</div></button>`).join('')}</div>
+ <div><div class="card"><h3 style="font-size:18px">${esc(u.name)}</h3><p class="small" style="margin:2px 0 10px">${u.no} · ${esc(u.post)} · from HRMIS, read-only</p>
+ <div class="scroll"><table><thead><tr><th>Role</th><th>RC scope</th><th>Services</th><th></th></tr></thead><tbody>
+ ${u.as.length?u.as.map((r,i)=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="n"><button class="btn" style="min-height:34px" data-unassign="${i}">Remove</button></td></tr>`).join(''):'<tr><td colspan="4" class="small">No roles assigned</td></tr>'}</tbody></table></div>
+ <h3 style="font-size:16px;margin:16px 0 0">Add a role</h3>
+ <label for="nr">Role</label><select id="nr">${['HR verifier','Approving officer','Finance officer','HR management','Auditor','System admin'].map(o=>`<option>${o}</option>`).join('')}</select>
+ <label for="nrc">RC scope</label><select id="nrc">${['RC-12','RC-03','RC-07','All RCs'].map(o=>`<option>${o}</option>`).join('')}</select>
+ <label>Services</label><div class="row">${[['a','Medical'],['b2','Warm clothing'],['b1','Ceremonial']].map(([k,l])=>`<label class="cb" style="margin:0"><input type="checkbox" data-sv="${k}" checked>${l}</label>`).join('')}</div>
+ <div id="uerr"></div><button class="btn pri" data-assign style="margin-top:12px">Add role</button>
+ <p class="small" style="margin:10px 0 0">Proposed rule: one person can't hold both verifier and approver for the same service and RC. Each change is written to the audit trail.</p></div></div></div>`)}
+
+const NOTES={
+ 'sign-in':{who:'All users',does:['Signs in with a service number or email; pilot uses test accounts','Same message for a wrong password and an unknown account, so it never reveals who has one','Sign-in attempts are rate-limited on the server'],rules:['Generic errors (book 4.4)','Synthetic test accounts only'],open:['Decision 9: the identity source for real use (agency or government sign-on) is for MMEA ICT to choose'],api:'Neon Auth (pilot)'},
+ services:{who:'All users',does:['One place for each pilot service: who can claim, the checklist, the route and the circular references','Shows the rule version in force, so everyone reads the same rules','Services with open scope (c, d, e) are listed but closed'],rules:['Content comes from the versioned rules, not hard-coded text'],open:['Decision 4: ceremonial attire eligibility after the JPA letter of 6 Aug 2026','Decisions 1 and 2: scope of sick leave, resignation and pension'],api:'GET /api/v1/services, /services/{id}'},
+ new:{who:'Applicant, phone first',does:['Personal details come read-only from HRMIS; nothing to retype','Dependants come from the HRMIS family record','The checklist updates as you fill in, and the K form appears only for a private facility','Try it: tap "Fill with sample data", then Submit. The claim appears in the verifier queue.'],rules:['The server repeats the completeness and amount checks; amounts stored in whole sen','File type and size limits, uploads rate-limited','Medical documents are tagged sensitive at upload'],open:['Decision 7: the BSM-CP-PK process documents may change the checklist','Decision 12: how long uploaded documents are kept'],api:'POST /applications, /documents, /submit'},
+ mine:{who:'Applicant, phone first',does:['Every application with its status and who holds it now','A dated timeline of every step, including returns and the reason','Returned items lead with what to fix'],rules:['Applicants only ever see their own applications; anyone else gets "not found"'],open:['Decision 10: notify by email or SMS as well as in-app?'],api:'GET /applications/{id}'},
+ queue:{who:'HR verifier, approving officer, Finance',does:['Switch roles at the top to see each officer\'s queue','Only items at that role\'s step, in their RC and service scope','Shows how long each item has waited'],rules:['Scope comes from role assignments, not from the screen'],open:['Decision 5: confirm what KP, KJ and PSM mean in APMM, which fixes the approver role'],api:'GET /api/v1/queue'},
+ review:{who:'HR verifier, approving officer, Finance',does:['Try the full path: verify as verifier, approve as approver, mark paid as Finance','Return and reject need a comment; the approved amount can\'t exceed the cap or the claim','Finance can\'t open the medical report','Switching to a role whose step it isn\'t gives view-only'],rules:['No one acts on their own application','Only the role for the current step can act, and steps can\'t be skipped','Status change and audit event are written in one transaction'],open:['Decision 11: is an in-system approval plus audit record accepted in place of a wet signature?'],api:'POST /applications/{id}/actions, GET /documents/{id}/link'},
+ dashboard:{who:'HR and top management, desktop',does:['Headline finding first, then volume, stage times, returns and amounts','Stage times come straight from workflow events, so nobody compiles them by hand','Hover a bar for its value; a table view is under the charts'],rules:['Totals only; no names or medical detail'],open:['Decision 6: TAT targets per service, so the stage bars can show a target line'],api:'GET /reports/tat, /volume, /amounts'},
+ audit:{who:'Auditor, desktop',does:['Search by application, person or date; tap a record to filter to it','Actions you take on the review and rules screens appear here at once','Copy as CSV for working papers'],rules:['Append-only: the database refuses updates and deletes','Every state change has an event: who, role, when, action, comment'],open:['Decision 12: retention period and security classification of the trail'],api:'GET /api/v1/audit'},
+ rules:{who:'System admin (HR/ICT), desktop',does:['Each checklist item carries a control tag, so redesign is visible and mandatory controls stay locked','Change the route, SLA and cap without a code release','Publishing creates a new version; submitted applications keep theirs'],rules:['Versions are never edited after publishing','Every publish is an audit event'],open:['Decision 6: SLA days','Decision 5: approver role labels'],api:'PUT /admin/services/{id}/rules'},
+ users:{who:'System admin, desktop',does:['People and posts are read-only from HRMIS','Admin assigns role, RC scope and services','Try adding Approving officer for RC-12 to Pn. Siti Aminah to see the conflict check'],rules:['Roles live in the database, not in screens','Role changes are audit events'],open:['Separation of duties between verifier and approver is proposed here; confirm with HR and audit'],api:'role_assignments table; admin API to follow'}};
+
+function notes(id){const n=NOTES[id],s=SCREENS.find(x=>x.id===id);
+ const sec=(h,arr)=>`<section><h3>${h}</h3><ul>${arr.map(x=>`<li>${x}</li>`).join('')}</ul></section>`;
+ return `<aside class="notes"><div><h2>${s.t}</h2><p class="who">${n.who} · ${n.api}</p></div>${sec('What this screen shows',n.does)}${sec('Rules it enforces',n.rules)}${sec('Open questions',n.open)}
+ <section><p class="syn" style="margin:0">Mockup for review, not the production build. All data is synthetic.</p></section></aside>`}
+
+const VIEWS={'sign-in':signIn,services,new:newApp,mine,queue,review,dashboard,audit,rules,users};
+const stage=document.getElementById('stage');
+function render(){const id=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'sign-in';const s=SCREENS.find(x=>x.id===id);
+ document.getElementById('nav').innerHTML=SCREENS.map(x=>`<a href="#${x.id}" class="${x.id===id?'on':''}">${x.t}<small>${x.g}</small></a>`).join('');
+ stage.className='stage'+(s.m?' m':'');stage.innerHTML=`<div>${VIEWS[id]()}</div>${notes(id)}`;
+ document.querySelector('#nav .on')?.scrollIntoView({inline:'nearest',block:'nearest'})}
+const go=h=>{if(location.hash==='#'+h)render();else location.hash=h};
+const toast=m=>{const t=document.getElementById('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',3200)};
+const addEv=(a,act,to,cm)=>{const e=ev(now(),a.id,PEOPLE[S.qrole]?.name||PEOPLE.applicant.name,PEOPLE[S.cur].role,act,a.status,to,cm);a.ev.push(e);S.audit.push(e);a.status=to};
+
+stage.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='login'){S.err='We couldn\'t sign you in with those details. Check them and try again.';render()}});
+stage.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.f){S.draft[t.dataset.f]=t.type==='checkbox'?t.checked:t.value;if(t.dataset.f==='ftype'){render();return}
+  document.getElementById('chk').innerHTML=chkHtml();document.getElementById('sub').disabled=missing().length>0}
+ if(t.id==='aq'){S.aq=t.value;const pos=t.selectionStart;render();const n=document.getElementById('aq');n.focus();n.setSelectionRange(pos,pos)}
+ if(t.id==='svcq'){const q=t.value.toLowerCase();document.querySelectorAll('.svc').forEach(d=>d.style.display=d.textContent.toLowerCase().includes(q)?'':'none')}});
+stage.addEventListener('change',e=>{const t=e.target;if(t.dataset.up){const f=t.files[0];if(!f)return;
+ if(f.size>5*1024*1024){toast('That file is over 5 MB. Try a smaller photo or PDF.');return}
+ S.draft.docs[t.dataset.up]=f.name+' · '+Math.max(1,Math.round(f.size/1024))+' KB';render()}});
+stage.addEventListener('click',e=>{const b=e.target.closest('button,[data-mine]');if(!b)return;const d=b.dataset;
+ if(d.as){S.err='';const r={applicant:'mine',verifier:'queue',approver:'queue',finance:'queue',mgmt:'dashboard',auditor:'audit',admin:'rules'}[d.as];if(['verifier','approver','finance'].includes(d.as))S.qrole=d.as;toast('Signed in as '+PEOPLE[d.as].name);go(r)}
+ else if(d.rm){delete S.draft.docs[d.rm];render()}
+ else if('fill' in d){Object.assign(S.draft,{patient:'Self',date:'2026-11-28',facility:'Klinik Kesihatan Sample',ftype:'Government',receipt:'KK-889120',amount:'186.40',decl:true,docs:{receipt:'resit_klinik.jpg · 412 KB',formJ:'borang_J.pdf · 188 KB',report:'surat_rujukan.pdf · 96 KB'}});render()}
+ else if('draft' in d)toast('Draft saved. You can finish it later from My applications.')
+ else if('submit' in d){if(missing().length)return;const n=A.filter(a=>a.id.startsWith('MED')).length;const id='MED-2026-00'+(171+n-6);const dr=S.draft;
+  const a={id,svc:'Medical expenses',owner:'applicant',name:PEOPLE.applicant.name,rc:'RC-12',claimed:Math.round(parseFloat(dr.amount)*100),status:'Draft',patient:dr.patient,facility:dr.facility,ftype:dr.ftype,submitted:'3 Dec',ev:[]};
+  A.push(a);S.cur='applicant';const e=ev(now(),id,PEOPLE.applicant.name,'Applicant','Submit','Draft','Under verification');a.ev.push(e);S.audit.push(e);a.status='Under verification';
+  S.draft={patient:'',date:'',facility:'',ftype:'Government',receipt:'',amount:'',docs:{},decl:false};S.mineSel=id;toast(id+' submitted. The RC-12 verifier has been notified.');go('mine')}
+ else if(d.mine){S.mineSel=d.mine;render()}
+ else if(d.fix){const a=byId(d.fix);const e=ev(now(),a.id,PEOPLE.applicant.name,'Applicant','Resubmit','Returned','Under verification');a.ev.push(e);S.audit.push(e);a.status='Under verification';toast('Resubmitted with the posting order attached.');render()}
+ else if(d.qr){S.qrole=d.qr;render()}
+ else if(d.open){S.sel=d.open;go('review')}
+ else if(d.view)toast(d.view+': opens through a short-lived signed link after a role check.')
+ else if(d.act){const a=byId(S.sel),cm=(document.getElementById('cm')?.value||'').trim(),er=document.getElementById('aerr');
+  if((d.act==='return'||d.act==='reject')&&!cm){er.innerHTML='<div class="errbox">Add a comment so the applicant knows what to do.</div>';return}
+  if(d.act==='verify')addEv(a,'Verify','Pending approval',cm);
+  if(d.act==='return')addEv(a,'Return','Returned',cm);
+  if(d.act==='reject')addEv(a,'Reject','Rejected',cm);
+  if(d.act==='approve'){const v=Math.round(parseFloat(document.getElementById('apamt').value)*100);
+   if(!(v>0)||v>a.claimed||v>CAP){er.innerHTML=`<div class="errbox">Approved amount must be above zero and no more than ${rm(Math.min(a.claimed,CAP))}.</div>`;return}
+   a.approved=v;addEv(a,'Approve '+rm(v).replace(' ',' '),'Sent to Finance',cm)}
+  if(d.act==='paid')addEv(a,'Mark paid','Paid',cm);
+  toast(a.id+' is now '+a.status+'. The applicant and next officer are notified.');render()}
+ else if(d.aq){S.aq=d.aq;render()}
+ else if('csv' in d){const rows=[['when','record','who','role','action','from','to','comment'],...S.audit.map(e=>[e.t,e.app,e.who,e.role,e.action,e.from,e.to,e.comment])].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+  navigator.clipboard.writeText(rows).then(()=>toast('Copied '+S.audit.length+' events as CSV.'),()=>toast('Copy was blocked by the browser.'))}
+ else if('pub' in d){if(!document.getElementById('eff').value){toast('Set an effective date first.');return}S.ruleVer++;S.cur='admin';
+  S.audit.push(ev(now(),'RULE medical v'+S.ruleVer,PEOPLE.admin.name,'System admin','Publish rule version '+S.ruleVer,'v'+(S.ruleVer-1),'v'+S.ruleVer,document.getElementById('why').value));toast('Version '+S.ruleVer+' published and logged in the audit trail.');render()}
+ else if(d.user){S.userSel=d.user;render()}
+ else if(d.unassign){const u=USERS.find(x=>x.no===S.userSel);const r=u.as.splice(+d.unassign,1)[0];S.audit.push(ev(now(),'USER '+u.no,PEOPLE.admin.name,'System admin','Remove role',r.join(' · '),'—',''));toast('Role removed and logged.');render()}
+ else if('assign' in d){const u=USERS.find(x=>x.no===S.userSel),role=document.getElementById('nr').value,rc=document.getElementById('nrc').value;
+  const sv=[...document.querySelectorAll('[data-sv]:checked')].map(x=>x.dataset.sv);
+  if(!sv.length){document.getElementById('uerr').innerHTML='<div class="errbox">Choose at least one service.</div>';return}
+  const pair={'HR verifier':'Approving officer','Approving officer':'HR verifier'}[role];
+  const clash=pair&&u.as.find(r=>r[0]===pair&&(r[1]===rc||r[1]==='All RCs'||rc==='All RCs')&&sv.some(s=>r[2].split(', ').includes(s)));
+  if(clash){document.getElementById('uerr').innerHTML=`<div class="errbox">${esc(u.name)} is already ${pair} for ${clash[1]}. One person can't verify and approve the same service in the same RC.</div>`;return}
+  u.as.push([role,rc,sv.join(', ')]);S.audit.push(ev(now(),'USER '+u.no,PEOPLE.admin.name,'System admin','Assign role','—',role+' · '+rc,'Services '+sv.join(', ')));toast('Role added and logged in the audit trail.');render()}});
+const tip=document.getElementById('tip');
+stage.addEventListener('pointermove',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.style.display='none';return}tip.textContent=t.dataset.tip;tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-250)+'px';tip.style.top=(e.clientY+14)+'px'});
+stage.addEventListener('pointerleave',()=>tip.style.display='none');
+addEventListener('hashchange',()=>{render();scrollTo({top:0})});
+render();
+}
+</script>
+</body>
+</html>
