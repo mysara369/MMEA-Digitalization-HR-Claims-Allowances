@@ -10,8 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as ApplicationsRouteImport } from './routes/applications'
+import { Route as AuditRouteImport } from './routes/audit'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as HealthRouteImport } from './routes/health'
+import { Route as QueueRouteImport } from './routes/queue'
+import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiAuthSignInRouteImport } from './routes/api/auth/sign-in'
+import { Route as ApiAuthSignOutRouteImport } from './routes/api/auth/sign-out'
+import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
+import { Route as ApiV1QueueRouteImport } from './routes/api/v1/queue'
 import { Route as MockHrmisV1SplatRouteImport } from './routes/mock-hrmis/v1/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -19,14 +29,64 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApplicationsRoute = ApplicationsRouteImport.update({
+  id: '/applications',
+  path: '/applications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuditRoute = AuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HealthRoute = HealthRouteImport.update({
   id: '/health',
   path: '/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QueueRoute = QueueRouteImport.update({
+  id: '/queue',
+  path: '/queue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignInRoute = SignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSignInRoute = ApiAuthSignInRouteImport.update({
+  id: '/api/auth/sign-in',
+  path: '/api/auth/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSignOutRoute = ApiAuthSignOutRouteImport.update({
+  id: '/api/auth/sign-out',
+  path: '/api/auth/sign-out',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1MeRoute = ApiV1MeRouteImport.update({
+  id: '/api/v1/me',
+  path: '/api/v1/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1QueueRoute = ApiV1QueueRouteImport.update({
+  id: '/api/v1/queue',
+  path: '/api/v1/queue',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MockHrmisV1SplatRoute = MockHrmisV1SplatRouteImport.update({
@@ -37,35 +97,118 @@ const MockHrmisV1SplatRoute = MockHrmisV1SplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/applications': typeof ApplicationsRoute
+  '/audit': typeof AuditRoute
+  '/dashboard': typeof DashboardRoute
   '/health': typeof HealthRoute
+  '/queue': typeof QueueRoute
+  '/sign-in': typeof SignInRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/auth/sign-in': typeof ApiAuthSignInRoute
+  '/api/auth/sign-out': typeof ApiAuthSignOutRoute
+  '/api/v1/me': typeof ApiV1MeRoute
+  '/api/v1/queue': typeof ApiV1QueueRoute
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/applications': typeof ApplicationsRoute
+  '/audit': typeof AuditRoute
+  '/dashboard': typeof DashboardRoute
   '/health': typeof HealthRoute
+  '/queue': typeof QueueRoute
+  '/sign-in': typeof SignInRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/auth/sign-in': typeof ApiAuthSignInRoute
+  '/api/auth/sign-out': typeof ApiAuthSignOutRoute
+  '/api/v1/me': typeof ApiV1MeRoute
+  '/api/v1/queue': typeof ApiV1QueueRoute
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/applications': typeof ApplicationsRoute
+  '/audit': typeof AuditRoute
+  '/dashboard': typeof DashboardRoute
   '/health': typeof HealthRoute
+  '/queue': typeof QueueRoute
+  '/sign-in': typeof SignInRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/auth/sign-in': typeof ApiAuthSignInRoute
+  '/api/auth/sign-out': typeof ApiAuthSignOutRoute
+  '/api/v1/me': typeof ApiV1MeRoute
+  '/api/v1/queue': typeof ApiV1QueueRoute
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/health' | '/api/health' | '/mock-hrmis/v1/$'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/applications'
+    | '/audit'
+    | '/dashboard'
+    | '/health'
+    | '/queue'
+    | '/sign-in'
+    | '/api/health'
+    | '/api/auth/sign-in'
+    | '/api/auth/sign-out'
+    | '/api/v1/me'
+    | '/api/v1/queue'
+    | '/mock-hrmis/v1/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/health' | '/api/health' | '/mock-hrmis/v1/$'
-  id: '__root__' | '/' | '/health' | '/api/health' | '/mock-hrmis/v1/$'
+  to:
+    | '/'
+    | '/admin'
+    | '/applications'
+    | '/audit'
+    | '/dashboard'
+    | '/health'
+    | '/queue'
+    | '/sign-in'
+    | '/api/health'
+    | '/api/auth/sign-in'
+    | '/api/auth/sign-out'
+    | '/api/v1/me'
+    | '/api/v1/queue'
+    | '/mock-hrmis/v1/$'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/applications'
+    | '/audit'
+    | '/dashboard'
+    | '/health'
+    | '/queue'
+    | '/sign-in'
+    | '/api/health'
+    | '/api/auth/sign-in'
+    | '/api/auth/sign-out'
+    | '/api/v1/me'
+    | '/api/v1/queue'
+    | '/mock-hrmis/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  ApplicationsRoute: typeof ApplicationsRoute
+  AuditRoute: typeof AuditRoute
+  DashboardRoute: typeof DashboardRoute
   HealthRoute: typeof HealthRoute
+  QueueRoute: typeof QueueRoute
+  SignInRoute: typeof SignInRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiAuthSignInRoute: typeof ApiAuthSignInRoute
+  ApiAuthSignOutRoute: typeof ApiAuthSignOutRoute
+  ApiV1MeRoute: typeof ApiV1MeRoute
+  ApiV1QueueRoute: typeof ApiV1QueueRoute
   MockHrmisV1SplatRoute: typeof MockHrmisV1SplatRoute
 }
 
@@ -78,6 +221,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/applications': {
+      id: '/applications'
+      path: '/applications'
+      fullPath: '/applications'
+      preLoaderRoute: typeof ApplicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/audit': {
+      id: '/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AuditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/health': {
       id: '/health'
       path: '/health'
@@ -85,11 +256,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/queue': {
+      id: '/queue'
+      path: '/queue'
+      fullPath: '/queue'
+      preLoaderRoute: typeof QueueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sign-in': {
+      id: '/sign-in'
+      path: '/sign-in'
+      fullPath: '/sign-in'
+      preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/sign-in': {
+      id: '/api/auth/sign-in'
+      path: '/api/auth/sign-in'
+      fullPath: '/api/auth/sign-in'
+      preLoaderRoute: typeof ApiAuthSignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/sign-out': {
+      id: '/api/auth/sign-out'
+      path: '/api/auth/sign-out'
+      fullPath: '/api/auth/sign-out'
+      preLoaderRoute: typeof ApiAuthSignOutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/me': {
+      id: '/api/v1/me'
+      path: '/api/v1/me'
+      fullPath: '/api/v1/me'
+      preLoaderRoute: typeof ApiV1MeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/queue': {
+      id: '/api/v1/queue'
+      path: '/api/v1/queue'
+      fullPath: '/api/v1/queue'
+      preLoaderRoute: typeof ApiV1QueueRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mock-hrmis/v1/$': {
@@ -104,8 +317,18 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
+  ApplicationsRoute: ApplicationsRoute,
+  AuditRoute: AuditRoute,
+  DashboardRoute: DashboardRoute,
   HealthRoute: HealthRoute,
+  QueueRoute: QueueRoute,
+  SignInRoute: SignInRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiAuthSignInRoute: ApiAuthSignInRoute,
+  ApiAuthSignOutRoute: ApiAuthSignOutRoute,
+  ApiV1MeRoute: ApiV1MeRoute,
+  ApiV1QueueRoute: ApiV1QueueRoute,
   MockHrmisV1SplatRoute: MockHrmisV1SplatRoute,
 }
 export const routeTree = rootRouteImport

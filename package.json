@@ -19,6 +19,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local scripts/db-seed.ts",
+    "auth:link-test-accounts": "node --env-file-if-exists=.env.local scripts/link-test-accounts.ts",
     "test:db": "vitest run tests/ticket-01-schema-guards.test.ts"
   },
   "dependencies": {

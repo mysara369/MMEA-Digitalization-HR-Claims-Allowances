@@ -30,6 +30,30 @@ const serverEnvSchema = z.object({
     .refine((v) => v === '' || v.length >= 32, 'HRMIS_API_KEY must be at least 32 characters')
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /** Neon Auth URL for this branch, including its path (ticket 3, ARCHITECTURE §7). Server-only. */
+  NEON_AUTH_BASE_URL: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || /^https:\/\//.test(v), 'NEON_AUTH_BASE_URL must be an https URL')
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  /** Signs the session cookie (ticket 3). At least 32 characters; sign-in is off without it. */
+  SESSION_SECRET: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || v.length >= 32, 'SESSION_SECRET must be at least 32 characters')
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  /**
+   * Local development only: the shared password of the synthetic test accounts
+   * when Neon Auth isn't configured. Ignored on Vercel and in production builds.
+   */
+  LOCAL_TEST_ACCOUNTS_PASSWORD: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  NODE_ENV: z.string().optional(),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>
