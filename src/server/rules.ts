@@ -28,13 +28,14 @@ export interface RuleVersion extends RuleVersionRow {
 
 export type RuleErrorCode = 'unknown_service' | 'invalid_rule' | 'effective_date_too_early' | 'mandatory_control_removed'
 
+// No TypeScript parameter properties here: `npm run db:seed` runs this file
+// with Node's type stripping, which can't handle them.
 export class RuleError extends Error {
-  constructor(
-    readonly code: RuleErrorCode,
-    message: string,
-  ) {
+  readonly code: RuleErrorCode
+  constructor(code: RuleErrorCode, message: string) {
     super(message)
     this.name = 'RuleError'
+    this.code = code
   }
 }
 
