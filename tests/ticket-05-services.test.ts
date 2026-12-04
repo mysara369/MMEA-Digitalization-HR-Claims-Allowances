@@ -37,6 +37,8 @@ describe('ticket 5: display wording (pure)', () => {
     expect(formatSen(300_000)).toBe('RM 3,000.00')
     expect(formatSen(150_005)).toBe('RM 1,500.05')
     expect(formatSen(0)).toBe('RM 0.00')
+    expect(formatSen(123_456_789)).toBe('RM 1,234,567.89')
+    expect(formatSen(-150)).toBe('-RM 1.50')
   })
   it('words dates, conditions and route steps', () => {
     expect(formatDate('2026-01-01')).toBe('1 Jan 2026')
@@ -63,7 +65,7 @@ describe('ticket 5: display wording (pure)', () => {
     const files = readdirSync('public/guidelines')
     expect(files.filter((f) => /bsm-cp/i.test(f))).toEqual([])
     // Metadata stripped: no author names in the served files.
-    for (const f of files) expect(readFileSync(`public/guidelines/${f}`, 'latin1')).not.toMatch(/\/Author\s*\(/)
+    for (const f of files) expect(readFileSync(`public/guidelines/${f}`, 'latin1')).not.toMatch(/\/(Author|Creator|Title|Subject|Keywords)\b|<x:xmpmeta/)
   })
   it('does not hard-code rule text in the page', () => {
     const page = readFileSync('src/routes/services.tsx', 'utf8')
@@ -150,23 +152,22 @@ dbSuite('ticket 5: services and guidelines on Postgres', () => {
       expect(all.map((s) => s.code)).not.toContain('b2')
     })
 
-    it('shows the new checklist and version number the day a new version takes effect', async () => {
-      const today = malaysiaDate()
+    it('shows the new checklist and version number on the day a new version takes effect, and not before', async () => {
+      // Effective tomorrow, so today's view (used by the other tests) stays on version 1.
+      const [y, m, d] = malaysiaDate().split('-').map(Number)
+      const tomorrow = new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10)
       const extra = { key: 'synthetic_extra', label: 'Synthetic test document added in version 2', required: false, sensitivity: 'normal' as const, controlTag: 'configurable_control' as const }
       await publishRuleVersion(
         db,
         'a',
-        { ...MEDICAL_RULES_V1, checklist: [...MEDICAL_RULES_V1.checklist, extra], effectiveFrom: today, changeReason: 'Synthetic test: version 2 adds an optional item' },
+        { ...MEDICAL_RULES_V1, checklist: [...MEDICAL_RULES_V1.checklist, extra], effectiveFrom: tomorrow, changeReason: 'Synthetic test: version 2 adds an optional item' },
         { publishedBy: null },
       )
-      const a = await medical()
-      expect(a.rules!.version).toBe(2)
-      expect(a.rules!.checklist.at(-1)).toMatchObject({ label: extra.label, required: false })
-      expect(a.rules!.changeNote).toBe('Synthetic test: version 2 adds an optional item')
-      // The day before, version 1 was still the one in force.
-      const [y, m, d] = today.split('-').map(Number)
-      const yesterday = new Date(Date.UTC(y!, m! - 1, d! - 1)).toISOString().slice(0, 10)
-      expect((await getService(db, 'a', yesterday))!.rules!.version).toBe(1)
+      const next = (await getService(db, 'a', tomorrow))!
+      expect(next.rules!.version).toBe(2)
+      expect(next.rules!.checklist.at(-1)).toMatchObject({ label: extra.label, required: false })
+      expect(next.rules!.changeNote).toBe('Synthetic test: version 2 adds an optional item')
+      expect((await medical()).rules!.version).toBe(1)
     })
 
     it('GET /api/v1/services answers a signed-in user with the same view, without staff-only rule fields', async () => {
@@ -213,9 +214,12 @@ dbSuite('ticket 5: services and guidelines on Postgres', () => {
 
     it('refuses an open service with no published rules in force, and shows it as such', async () => {
       await db.insert(schema.services).values({ code: 'x9', name: 'Synthetic open service with no rules', status: 'open' })
-      await expect(assertServiceOpen(db, 'x9')).rejects.toMatchObject({ code: 'rules_pending' })
-      expect((await getService(db, 'x9'))!.availability).toBe('rules_pending')
-      await db.delete(schema.services).where(eq(schema.services.code, 'x9'))
+      try {
+        await expect(assertServiceOpen(db, 'x9')).rejects.toMatchObject({ code: 'rules_pending' })
+        expect((await getService(db, 'x9'))!.availability).toBe('rules_pending')
+      } finally {
+        await db.delete(schema.services).where(eq(schema.services.code, 'x9'))
+      }
     })
 
     it('answers 404 for an unknown service and 400 for a malformed id', async () => {

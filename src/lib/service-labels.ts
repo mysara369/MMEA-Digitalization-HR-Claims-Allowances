@@ -14,9 +14,10 @@ export function stepLabel(role: string): string {
 
 /** Whole sen to "RM 1,234.56", with integer arithmetic only. */
 export function formatSen(sen: number): string {
-  const ringgit = Math.trunc(sen / 100)
-  const rest = String(sen % 100).padStart(2, '0')
-  return `RM ${ringgit.toLocaleString('en-MY')}.${rest}`
+  const abs = Math.abs(sen)
+  const ringgit = String(Math.trunc(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const rest = String(abs % 100).padStart(2, '0')
+  return `${sen < 0 ? '-' : ''}RM ${ringgit}.${rest}`
 }
 
 const ACTION_LABELS: Record<string, string> = {
@@ -33,7 +34,10 @@ export function routeStepLabel(step: { role: string; forwardAction: string | nul
 }
 
 // Wording for the form fields that checklist conditions read (ticket 4's
-// seed). An unknown field or value is still shown, in plain words.
+// seed). An unknown field or value is still shown, in plain words, so a new
+// service (ticket 15) works without a code change; adding a label here only
+// improves the wording. Known limitation: if wording must change without a
+// release, the label belongs in the rule config (ticket 12).
 const FIELD_LABELS: Record<string, string> = {
   claim_form: 'Only for',
   patient_relationship: 'Only when the patient is your',

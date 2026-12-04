@@ -25,7 +25,7 @@ function Page() {
   const { services } = Route.useLoaderData()
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
-  const shown = needle ? services.filter((s) => `${s.name} ${s.description ?? ''} ${s.code}`.toLowerCase().includes(needle)) : services
+  const shown = needle ? services.filter((s) => `${s.name} ${s.description ?? ''}`.toLowerCase().includes(needle)) : services
   return (
     <SignedInPage access={access} title="Services and guidelines">
       <p className="muted">Read the rules and checklist before you start, so your first submission is complete.</p>
@@ -103,7 +103,7 @@ function OpenService({ s, startOpen }: { s: ServiceView; startOpen: boolean }) {
         <h3>Limits</h3>
         <p>
           {r.entitlementCapSen === null ? 'No single cap in the rules.' : `Up to ${formatSen(r.entitlementCapSen)} per claim.`}{' '}
-          {r.slaDays === null ? 'Target turnaround not set yet.' : `Target turnaround ${r.slaDays} working days.`}
+          {r.slaDays === null ? 'Target turnaround not set yet.' : `Target turnaround ${r.slaDays} days.`}
         </p>
         {r.changeNote && (
           <p className="notice small-note" data-testid="change-note">
@@ -116,7 +116,7 @@ function OpenService({ s, startOpen }: { s: ServiceView; startOpen: boolean }) {
         ) : (
           <ul className="guides" data-testid="guidelines">
             {s.guidelines.map((g) => (
-              <li key={g.title}>
+              <li key={`${g.url ?? ''}|${g.title}`}>
                 {g.url ? (
                   <a href={g.url} target="_blank" rel="noopener noreferrer">
                     {g.title}
@@ -129,7 +129,6 @@ function OpenService({ s, startOpen }: { s: ServiceView; startOpen: boolean }) {
             ))}
           </ul>
         )}
-        <p className="muted small-note">Online applications open with the next release (ticket 6).</p>
       </div>
     </details>
   )
