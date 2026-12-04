@@ -37,6 +37,7 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 3. **Outbound is designed, not wired.** Final outcomes that belong in HRMIS or with JPA (resignation recorded, pension file handed over, claim paid) write an `integration_outbox` row in an agreed format. In version 1, a person exports it (CSV/PDF handover pack). Nothing is sent to an external system.
 4. **API first.** The UI and `/api/v1` call the same domain services, so the API can't drift from the app. The OpenAPI spec is published with the code and is the core of the replication toolkit.
 5. **Field names map to HRMIS** where an HRMIS field exists. The mapping table lives in `docs/data-dictionary.md`.
+6. **How the boundary is held (ticket 2).** `PersonnelSource` and `MockHrmisAdapter` live in `src/adapters/personnel`; `createPersonnelSource()` is the only place that picks the adapter, so a real HRMIS adapter is a new class plus one line there. The adapter sends only `GET`, validates every response (Zod) and never puts a response body in an error. `personnel_ref` is written only by `refreshPersonnelRef()` in `src/server/personnel-sync.ts` (and the synthetic seed); no route imports it, and a test fails the build if any other file writes the table. If HRMIS no longer has an officer, the copy is left in place (users reference it) and the caller decides. The mock's data (5,600 synthetic `SYN-` personnel across the 34 RCs, with synthetic spouses and children, no IC numbers, dates of birth, salary or medical data) lives in `src/mock-hrmis`, outside eHARMONY's database. Config: `HRMIS_BASE_URL` (default: this deployment's own mock) and `HRMIS_API_KEY`.
 
 ## 3. Pages
 
@@ -79,7 +80,7 @@ All `/api/v1` routes require authentication and return only the fields the calle
 | `PUT /admin/services/{id}/rules` | New rule version | System admin |
 | `GET /admin/users`, `PUT /admin/users/{id}/roles` | Role assignments with RC and service scope | System admin |
 | `GET /outbox`, `POST /outbox/export` | Handover records and export pack | System admin, HR |
-| `GET /mock-hrmis/v1/personnel/{serviceNo}` | Synthetic personnel | Internal (adapter only) |
+| `GET /mock-hrmis/v1/personnel/{serviceNo}`, `…/personnel/{serviceNo}/dependants`, `…/rcs/{rcCode}/personnel?page=&pageSize=` | Synthetic personnel and family records (the three `PersonnelSource` reads). Every other method gets 405: HRMIS is read-only to eHARMONY | Internal (adapter only): bearer `HRMIS_API_KEY`; on Vercel it answers 503 until the key is set (ticket 2) |
 | `GET /health` (page), `GET /api/health` | Build version, commit, environment and database reachability. Outside `/api/v1`; returns no personal data and never the connection string | Public (no sign-in), so a deploy can be checked from a phone (ticket 0) |
 
 The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes and errors follow book 4.5. Users see a helpful message; the detail goes to private logs, never with medical or personal data.
@@ -146,7 +147,7 @@ No paid AI calls and no payments.
 | MMEA production (real data) | Per MMEA ICT | Real | **Not in version 1.** Needs hosting and security approval |
 
 - **Pipeline (ticket 0, details in `docs/DEPLOY.md`).** GitHub Actions runs the `checks` job on every pull request: VITE_ secret check, build, type check, lint, tests. Branch protection on `main` requires it. Vercel builds a preview per pull request (with its own Neon branch through the Neon integration) and deploys the pilot on merge to `main`. Vercel's "production" target is the pilot, never MMEA production.
-- **Secrets.** Server-only env vars, read per request in `src/server`. The build fails if any `VITE_` variable looks like a secret. The browser bundle can't import `src/server`, `src/db` or `src/adapters` (TanStack Start import protection).
+- **Secrets.** Server-only env vars, read per request in `src/server`. The build fails if any `VITE_` variable looks like a secret. The browser bundle can't import `src/server`, `src/db`, `src/adapters` or `src/mock-hrmis` (TanStack Start import protection).
 - Choose the nearest region for every hosted service (proposed: Singapore, Vercel `sin1` and Neon AWS `ap-southeast-1`; to be confirmed with MMEA ICT).
 - Migrations: generate a file and rehearse it on a Neon branch. Never `drizzle-kit push`. Export a backup before every pilot migration. Keep migrations additive so a rollback stays safe.
 - **Portability:** standard PostgreSQL, plain TypeScript, a Git repo and an OpenAPI spec. If MMEA ICT requires on-premise or a government cloud, the app moves; only the hosting adapters change.
@@ -166,6 +167,7 @@ No paid AI calls and no payments.
 11. Accessibility KPI: device channel and RC location type are captured (§5), but the user survey is outside the system and runs with UAT.
 12. Handover exports page has no mockup yet. Add one before ticket 13 is built.
 13. Ceremonial attire (b1) eligibility after the JPA letter of 6 Aug 2026 (decision 4). Ticket 15 seeds b1 only once this is settled.
+14. HRMIS field names, formats and access route (API, file extract or a JPA-managed interface) for the real adapter. `docs/data-dictionary.md` holds placeholders until JPA and MMEA ICT confirm them (ticket 2). No real adapter is built in version 1.
 
 ## 10. Repo layout (proposed)
 
@@ -177,6 +179,7 @@ No paid AI calls and no payments.
 /src/functions     page server functions (thin; call /src/server)
 /src/server        domain services: applications, workflow, rules, audit, reports
 /src/adapters      personnel (mock HRMIS), storage, notifications
+/src/mock-hrmis    stand-in for HRMIS: synthetic dataset and the /mock-hrmis/v1 handler (ticket 2)
 /src/db            Drizzle schema, migrations, synthetic seed
 /tests             main path + failure path per ticket, incl. cross-user refusal
 /scripts           repo checks run by CI (e.g. the VITE_ secret check)

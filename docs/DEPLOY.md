@@ -42,3 +42,13 @@ Never `drizzle-kit push`. CI runs `drizzle-kit check` and fails if the schema an
 **Pilot migration routine (Aisya):** 1) export a backup of Neon `main` (or create a Neon branch from it as a restore point); 2) create a Neon branch from `main` and run `npm run db:migrate` against it; 3) smoke-test the preview; 4) run the same command against `main`. Migrations are additive, so rollback is "restore the branch", never a hand-edited down-migration.
 
 **App role (one-time, after the first migration).** Migration `0001_guards.sql` creates a NOLOGIN role `eharmony_app` with SELECT and INSERT only on `workflow_events`. In the Neon console, create a login role for the app (for example `eharmony_web`), then run `GRANT eharmony_app TO eharmony_web;` and use that role's connection string as the app's `DATABASE_URL`. Keep the owner role (which runs migrations) out of the app. The append-only trigger protects the audit trail either way, but the app should not run as the table owner.
+
+## Mock HRMIS key (ticket 2)
+
+The mock HRMIS at `/mock-hrmis/v1` serves synthetic personnel to the personnel adapter only. On Vercel (preview and pilot) it answers `503` until a key is set, so the synthetic personnel list is never open to the internet.
+
+1. Generate a key: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+2. In the Vercel project, Settings → Environment Variables, add `HRMIS_API_KEY` for Preview and Production (mark it Sensitive). Use a different value for each.
+3. Leave `HRMIS_BASE_URL` unset: the adapter then calls this deployment's own mock at `https://$VERCEL_URL/mock-hrmis/v1`.
+
+**Known check for ticket 3.** If Vercel Deployment Protection is on for previews, the server's call to its own preview URL may be stopped by Vercel before it reaches the mock (the adapter reports `unauthorized`). Ticket 3 is the first to call the adapter on a deployment; if it happens, use Vercel's "Protection Bypass for Automation" secret rather than turning protection off.
