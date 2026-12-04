@@ -14,6 +14,9 @@ export function SignedInPage({ access, title, children }: { access: Exclude<Page
     <>
       <header className="topbar">
         <strong>eHARMONY</strong>
+        <Link to="/services" className="topbar-nav">
+          Services
+        </Link>
         <span className="topbar-user">{access.fullName}</span>
         <button type="button" className="link-button" onClick={signOut} disabled={signingOut}>
           Sign out

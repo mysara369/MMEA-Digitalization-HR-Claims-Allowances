@@ -26,3 +26,23 @@ a { color: #0b5cad; }
 .form button { font: inherit; font-weight: 600; padding: 0.7rem; border: 0; border-radius: 6px; background: #0b5cad; color: #fff; cursor: pointer; }
 .form button:disabled { opacity: 0.6; }
 .error { color: #9b1c1c; background: #fdecec; border: 1px solid #f0b4b4; padding: 0.6rem; border-radius: 6px; margin: 0; }
+/* Services and guidelines (ticket 5), after the mockup */
+.topbar-nav { color: #fff; font-size: 0.9rem; }
+.search { font: inherit; width: 100%; box-sizing: border-box; padding: 0.65rem; border: 1px solid #b8c1cc; border-radius: 6px; margin: 0.5rem 0 1rem; }
+.svc { background: #fff; border: 1px solid #dde2e8; border-radius: 10px; margin-bottom: 0.75rem; }
+.svc-closed { opacity: 0.65; }
+.svc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; padding: 0.9rem 1rem; cursor: pointer; list-style: none; }
+.svc-closed .svc-head { cursor: default; }
+.svc-head::-webkit-details-marker { display: none; }
+.svc-body { padding: 0 1rem 1rem; border-top: 1px solid #eef1f4; }
+.svc-body h3 { font-size: 0.95rem; margin: 0.9rem 0 0.25rem; }
+.svc-body p { margin: 0; }
+.small-note { font-size: 0.85rem; }
+.pill { font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.6rem; border-radius: 1rem; border: 1px solid currentColor; white-space: nowrap; }
+.pill-ok { color: #1d7337; }
+.pill-mute { color: #5b6573; }
+.chk, .guides { list-style: none; padding: 0; margin: 0; }
+.chk li, .guides li { padding: 0.4rem 0; border-bottom: 1px dashed #dde2e8; }
+.chk li:last-child, .guides li:last-child { border-bottom: 0; }
+.tag { display: inline-block; margin-left: 0.4rem; font-size: 0.75rem; font-weight: 600; color: #8f5200; border: 1px solid #e8c766; border-radius: 4px; padding: 0 0.3rem; }
+.route { margin: 0; padding-left: 1.3rem; }
