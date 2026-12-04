@@ -14,7 +14,7 @@ function Home() {
       </p>
       <p className="notice">Pilot environment. Synthetic data only: do not enter real personnel, medical or salary data.</p>
       <p>
-        <Link to="/health">System health</Link>
+        <a href="/sign-in">Sign in</a> · <Link to="/health">System health</Link>
       </p>
     </main>
   )
