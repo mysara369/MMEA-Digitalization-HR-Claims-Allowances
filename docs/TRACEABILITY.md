@@ -20,7 +20,7 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 | G8 | KPI: TAT per stage, by service and RC; admin burden | Targets open (decision 6); SLA fields stay empty | §6 TAT views | Dashboard | 11 | Seeded events give known TAT / non-management gets 403 |
 | G9 | KPI: budget data (amounts by service, RC, period) | Whole sen; approved ≤ entitlement | §5 amounts, §4 `/reports/amounts` | Dashboard | 1, 11 | Amounts report totals / no names in response |
 | G10 | KPI: auditability, 100% of actions with a complete audit event | Audit is append-only | §5 guards, §6 | Audit trail | 1, 11 | Every "Done means" action in the trail / UPDATE and DELETE refused |
-| G11 | Circular changes apply the same day (JPA 6 Aug 2026) | Rules live in DB config, versioned, never edited | §5, §3 rules admin | Service rules admin | 4, 12 | New version published, old apps keep pinned / mandatory control can't be removed |
+| G11 | Circular changes apply the same day (JPA 6 Aug 2026) | Rules live in DB config, versioned, never edited | §5, §3 rules admin | Service rules admin | 4, 12 | `tests/ticket-04-service-rules.test.ts` (version in force by date; application pinned to v1 keeps it and its cap after v2 is published / published version and its route steps can't be updated or deleted, even by the app role; a new version can't drop or weaken a mandatory control) · ticket 12: the admin screen |
 | G12 | KPI: accessibility by RC, location type and device | Survey runs with UAT, outside the system (§9 item 11) | §5 `channel`, `location_type` | Dashboard pilot evidence panel: **GAP, not in mockup** | 11 | Panel shows phone vs desktop by location type / totals only |
 | G13 | KPI: paper avoided | Pages uploaded is an estimate | §5 `page_count` | Dashboard pilot evidence panel: **GAP, not in mockup** | 6, 11 | Page count summed / no file contents read by reports |
 | G14 | No new silo: HRMIS is the System of Record | Read-only reference; never write outside | §2.1, §2.2, §2.5 | New application (details read-only); Users admin (people read-only) | 2 | `tests/ticket-02-personnel-adapter.test.ts` (`getByServiceNo` over HTTP → `personnel_ref` with `source`, `synced_at` / unknown service number not found; mock refuses write methods with 405; adapter has no write method and sends only GET; no file but the refresh writes `personnel_ref`; no dependant column in any table) |
@@ -36,17 +36,17 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 
 | Rule | Where it's enforced | Ticket | Test |
 |---|---|---|---|
-| No one verifies or approves their own application | §5 self-approval check, repeated in the transaction | 7, 8 | Verifier/approver acting on own application refused |
+| No one verifies or approves their own application | §5 self-approval check, repeated in the transaction; §6 engine refuses `self_action` | 4, 7, 8 | Ticket 4: `tests/ticket-04-service-rules.test.ts` (engine refuses a verifier acting on their own application); tickets 7, 8: in the action transaction |
 | Only the role mapped to a step can act on it | §3 role guard, §6 role and scope check | 3, 7, 8 | Other-RC verifier can't see or act; wrong role gets view-only |
 | Audit events are never edited or deleted | §5 no grant + trigger | 1 | `tests/ticket-01-schema-guards.test.ts` (UPDATE, DELETE, TRUNCATE refused; app role has no grant) |
-| An application never skips a step | §6 transitions from pinned `route_steps` | 4, 8 | Approve while Under verification refused |
+| An application never skips a step | §6 transitions from pinned `route_steps` | 4, 8 | Ticket 4: `tests/ticket-04-service-rules.test.ts` (approve at the verifier step, and mark paid before approval, refused by the engine); ticket 8: in the action transaction |
 | Whole sen; approved ≤ entitlement | §5 check constraints + cap trigger | 1, 8 | DB: `tests/ticket-01-schema-guards.test.ts`; server: ticket 8 |
 | Never writes to HRMIS or any external system | §2.2, §2.3 | 2, 13 | Ticket 2: `tests/ticket-02-personnel-adapter.test.ts` (no write method, GET only, mock 405); ticket 13: no outbound call |
 | Synthetic data only, every environment | §8 | 0, 1, 2 | `personnel_ref_synthetic_only` constraint; `tests/ticket-01-schema-guards.test.ts`; `tests/ticket-02-personnel-adapter.test.ts` (every mock officer and dependant is `SYN-`) |
 | Applicants see only their own applications | §4 owner check | 6, 10 | Applicant B gets "not found" |
 | Medical documents only to roles that need them | §4 signed link after role and sensitivity check | 6, 9 | Finance refused a medical report link |
 | Dashboards show totals, never named medical detail | §3 Dashboard | 11 | Report responses contain no names or medical fields |
-| Verifier and approver are different people for the same RC and service | §5 separation of duties (proposed, decision 15) | 8, 12 | Conflicting role assignment refused |
+| Verifier and approver are different people for the same RC and service | §5 separation of duties (proposed, decision 15); versioned setting `separate_verifier_approver` | 4, 8, 12 | Ticket 4: `tests/ticket-04-service-rules.test.ts` (approver who verified refused when on, allowed when a version switches it off); ticket 12: conflicting role assignment refused |
 
 ## C. Screens (mockups) → tickets
 
@@ -80,7 +80,9 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 10. The brief still listed sick leave, resignation and pension for build. Updated to the 3 Dec interim decision: resignation designed on paper (ticket 16), the other two deferred.
 
 **Still open (need a decision or later work)**
-- Decision 15: separation of duties between verifier and approver. Confirm with HR and audit.
+- Decision 15: separation of duties between verifier and approver. Confirm with HR and audit. Until then it is the versioned setting `separate_verifier_approver`, on in version 1 (ticket 4).
+- Medical claim cap: RM 3,000.00 in rule version 1 is a placeholder (ARCHITECTURE §9 item 15). Confirm with HR and Finance.
+- Rule publishes in the audit trail: ticket 11 must list them from `service_rule_versions` (ARCHITECTURE §9 item 16).
 - Decision 16: return reason codes. Confirm with RC HR verifiers.
 - Decision 17: capstone framing of "5 HR services" now that three are built and one is designed on paper.
 - Mockups: add the Handover exports screen and the dashboard's pilot evidence panel (G12, G13, G16) before tickets 11 and 13.
