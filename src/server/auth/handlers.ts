@@ -5,12 +5,13 @@
 // Rules kept here:
 // - One message for every refused sign-in: wrong password, unknown account,
 //   deactivated user, unlinked account or no role (book 4.4).
-// - Rate limits count before the password is checked, by account and by client.
+// - Rate limits are checked before the password: per account (refusals only)
+//   and per client address (every attempt).
 // - No email, password, IP or token is ever logged or stored in clear.
 import { createHmac } from 'node:crypto'
 import { z } from 'zod'
 import { IdentityProviderError, type IdentityProvider } from '../../adapters/identity/identity-provider.ts'
-import { hitRateLimit, LIMITS, type AppDb } from '../rate-limit.ts'
+import { hitRateLimit, LIMITS, peekRateLimit, type AppDb } from '../rate-limit.ts'
 import { PAGE_ROLES, type GuardedPage } from '../../lib/pages.ts'
 import { findUserIdBySubject, hasAnyRole, homePath, loadPrincipal, type Principal, type Role } from './principal.ts'
 import { createSessionToken, readSessionCookie, sessionClearCookie, sessionSetCookie, verifySessionToken } from './session.ts'
@@ -44,21 +45,32 @@ const signInBody = z.object({
 const json = (body: unknown, status: number, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store', ...headers } })
 
-/** Rate-limit keys never hold an email or IP in clear. */
+/** Rate-limit keys never hold an email or IP in clear. Domain-separated from the cookie signature. */
 export function hashKey(secret: string, value: string): string {
-  return createHmac('sha256', secret).update(value).digest('base64url').slice(0, 32)
+  return createHmac('sha256', secret).update(`rate-limit:${value}`).digest('base64url').slice(0, 32)
 }
 
-/** The client address Vercel reports. Used only, hashed, as a rate-limit key. */
-export function clientAddress(request: Request): string {
-  const fwd = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-  return fwd || request.headers.get('x-real-ip')?.trim() || 'unknown'
+/**
+ * The client address the platform reports, used only (hashed) as a rate-limit
+ * key. Vercel sets `x-vercel-forwarded-for` and `x-real-ip` itself; a client
+ * can't. `x-forwarded-for` is not read, because off Vercel a client can set
+ * it. Null when unknown: the per-client limit is then skipped rather than
+ * putting every user in one shared bucket.
+ */
+export function clientAddress(request: Request): string | null {
+  const vercel = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+  return vercel || request.headers.get('x-real-ip')?.trim() || null
 }
 
-/** Refuses cross-site posts: a browser always sends Origin on POST. */
+/**
+ * Refuses cross-site posts (login CSRF). Browsers send Origin on POST, and
+ * Sec-Fetch-Site where supported; either one saying "another site" refuses.
+ */
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin')
-  return origin === null || origin === new URL(request.url).origin
+  if (origin !== null && origin !== new URL(request.url).origin) return false
+  const site = request.headers.get('sec-fetch-site')
+  return site === null || site === 'same-origin' || site === 'none'
 }
 
 const defaultLog = (event: Record<string, unknown>) => console.info(JSON.stringify(event))
@@ -85,8 +97,10 @@ export async function handleSignIn(request: Request, deps: AuthDeps): Promise<Re
   }
 
   const at = now()
-  const perAccount = await hitRateLimit(db, LIMITS.signInPerAccount, hashKey(secret, body.data.email), at)
-  const perClient = await hitRateLimit(db, LIMITS.signInPerClient, hashKey(secret, clientAddress(request)), at)
+  const accountKey = hashKey(secret, body.data.email)
+  const address = clientAddress(request)
+  const perAccount = await peekRateLimit(db, LIMITS.signInPerAccount, accountKey, at)
+  const perClient = address ? await hitRateLimit(db, LIMITS.signInPerClient, hashKey(secret, address), at) : { allowed: true, retryAfterSeconds: 0 }
   if (!perAccount.allowed || !perClient.allowed) {
     log({ event: 'sign_in', outcome: 'rate_limited', by: perAccount.allowed ? 'client' : 'account' })
     const retry = Math.max(perAccount.allowed ? 0 : perAccount.retryAfterSeconds, perClient.allowed ? 0 : perClient.retryAfterSeconds)
@@ -107,6 +121,7 @@ export async function handleSignIn(request: Request, deps: AuthDeps): Promise<Re
   }
   const home = principal ? homePath(principal) : null
   if (!principal || !home) {
+    await hitRateLimit(db, LIMITS.signInPerAccount, accountKey, at)
     log({ event: 'sign_in', outcome: 'refused', provider: provider.providerName })
     return json({ error: MESSAGES.signInFailed }, 401)
   }

@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { eq } from 'drizzle-orm'
+import { eq, like } from 'drizzle-orm'
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
@@ -48,7 +48,7 @@ let ipCounter = 0
 function signInRequest(body: unknown, opts: { ip?: string; origin?: string | null; contentType?: string } = {}) {
   const headers: Record<string, string> = {
     'content-type': opts.contentType ?? 'application/json',
-    'x-forwarded-for': opts.ip ?? `198.51.100.${++ipCounter % 250}, 10.0.0.1`,
+    'x-vercel-forwarded-for': opts.ip ?? `198.51.100.${++ipCounter % 250}`,
   }
   if (opts.origin !== null) headers.origin = opts.origin ?? ORIGIN
   return new Request(`${ORIGIN}/api/auth/sign-in`, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) })
@@ -323,6 +323,9 @@ dbSuite('ticket 3: sign-in, roles and rate limits on Postgres', () => {
     it('refuses a cross-site post, a form post and a malformed body', async () => {
       expect((await handleSignIn(signInRequest({ email: 'syn-0001@eharmony.test', password: PASSWORD }, { origin: 'https://evil.example' }), deps)).status).toBe(403)
       expect((await handleSignIn(signInRequest('email=x&password=y', { contentType: 'application/x-www-form-urlencoded' }), deps)).status).toBe(415)
+      const crossSite = signInRequest({ email: 'syn-0001@eharmony.test', password: PASSWORD }, { origin: null })
+      crossSite.headers.set('sec-fetch-site', 'cross-site')
+      expect((await handleSignIn(crossSite, deps)).status).toBe(403)
       expect((await handleSignIn(signInRequest('{not json'), deps)).status).toBe(400)
       expect((await handleSignIn(signInRequest({ email: 'not-an-email', password: PASSWORD }), deps)).status).toBe(400)
       expect((await handleSignIn(signInRequest({ email: 'syn-0001@eharmony.test', password: '' }), deps)).status).toBe(400)
@@ -361,6 +364,22 @@ dbSuite('ticket 3: sign-in, roles and rate limits on Postgres', () => {
       // The next window opens again.
       clock = new Date(clock.getTime() + LIMITS.signInPerAccount.windowSeconds * 1000)
       expect((await signIn('SYN-0001')).status).toBe(200)
+    })
+
+    it('successful sign-ins never lock an account out', async () => {
+      for (let i = 0; i < LIMITS.signInPerAccount.limit + 3; i++) expect((await signIn('SYN-0001')).status).toBe(200)
+    })
+
+    it('without a platform-set address the per-client limit is skipped, not shared; x-forwarded-for is ignored', async () => {
+      for (let i = 0; i < LIMITS.signInPerClient.limit + 1; i++) {
+        const req = new Request(`${ORIGIN}/api/auth/sign-in`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: ORIGIN, 'x-forwarded-for': '192.0.2.99' },
+          body: JSON.stringify({ email: `guess${i}@example.com`, password: 'x' }),
+        })
+        expect((await handleSignIn(req, deps)).status).toBe(401)
+      }
+      expect(await db.select().from(schema.rateLimitBucket).where(like(schema.rateLimitBucket.key, 'signin:ip:%'))).toEqual([])
     })
 
     it('an unknown account is limited exactly like a real one', async () => {

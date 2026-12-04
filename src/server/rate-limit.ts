@@ -1,7 +1,7 @@
 // Rate limits (ticket 3, book 4.4), counted in `rate_limit_bucket` so every
 // server instance shares them. Fixed windows: one row per key per window,
 // incremented by a single atomic upsert.
-import { lt, sql } from 'drizzle-orm'
+import { and, eq, lt, sql } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import * as schema from '../db/schema.ts'
 
@@ -16,8 +16,9 @@ export interface RateLimit {
 
 /**
  * The pilot's limits. Security settings, not service rules, so they live here.
- * Sign-in counts every attempt, by account and by client, so an unknown account
- * is limited exactly like a real one.
+ * Sign-in: per account, refused attempts only (so a user signing in often is
+ * never blocked), and an unknown account is limited exactly like a real one;
+ * per client address, every attempt.
  */
 export const LIMITS = {
   signInPerAccount: { name: 'signin:acct', limit: 5, windowSeconds: 15 * 60 },
@@ -43,9 +44,32 @@ const KEEP_SECONDS = 24 * 60 * 60
  * `subject` must not be personal data in clear (hash emails and IPs first:
  * see `hashKey` in auth/handlers.ts).
  */
-export async function hitRateLimit(db: AppDb, limit: RateLimit, subject: string, now: Date = new Date()): Promise<RateLimitResult> {
+function windowOf(limit: RateLimit, now: Date) {
   const windowMs = limit.windowSeconds * 1000
   const windowStart = new Date(Math.floor(now.getTime() / windowMs) * windowMs)
+  const retryAfterSeconds = Math.max(1, Math.ceil((windowStart.getTime() + windowMs - now.getTime()) / 1000))
+  return { windowStart, retryAfterSeconds }
+}
+
+/**
+ * Reads the count without adding to it. Used for the per-account sign-in
+ * limit, which counts only refusals: check first, `hitRateLimit` after a
+ * refusal. Concurrent guesses can overshoot by a few; the per-client limit,
+ * which counts every attempt atomically, bounds that.
+ */
+export async function peekRateLimit(db: AppDb, limit: RateLimit, subject: string, now: Date = new Date()): Promise<RateLimitResult> {
+  const { windowStart, retryAfterSeconds } = windowOf(limit, now)
+  const t = schema.rateLimitBucket
+  const [row] = await db
+    .select({ count: t.count })
+    .from(t)
+    .where(and(eq(t.key, `${limit.name}:${subject}`), eq(t.windowStart, windowStart)))
+  const count = row?.count ?? 0
+  return { allowed: count < limit.limit, count, retryAfterSeconds }
+}
+
+export async function hitRateLimit(db: AppDb, limit: RateLimit, subject: string, now: Date = new Date()): Promise<RateLimitResult> {
+  const { windowStart, retryAfterSeconds } = windowOf(limit, now)
   const t = schema.rateLimitBucket
   const [row] = await db
     .insert(t)
@@ -57,6 +81,5 @@ export async function hitRateLimit(db: AppDb, limit: RateLimit, subject: string,
     // Counters only, never audit data: old windows can go.
     await db.delete(t).where(lt(t.windowStart, new Date(now.getTime() - KEEP_SECONDS * 1000)))
   }
-  const retryAfterSeconds = Math.max(1, Math.ceil((windowStart.getTime() + windowMs - now.getTime()) / 1000))
   return { allowed: count <= limit.limit, count, retryAfterSeconds }
 }
