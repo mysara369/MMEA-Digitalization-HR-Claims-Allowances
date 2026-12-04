@@ -17,7 +17,7 @@ There is no MMEA production environment in version 1 (ARCHITECTURE §8).
 ## One-time setup (Aisya)
 
 1. **Vercel project** (done 4 Dec 2026): `eharmony-pilot` in the Camai team, linked to this GitHub repo. Framework TanStack Start; build command `npm run build` (Nitro produces the Vercel output); Node 22.x; function region Singapore (`sin1`, to be confirmed with MMEA ICT); Vercel Authentication on previews. Pilot URL: `eharmony-pilot-camai.vercel.app`. The mockups project `eharmony-mockups` is separate and unchanged.
-2. **Neon**: in the Vercel project, Storage → Connect Database → Neon (Vercel Marketplace). Region: AWS Singapore (`ap-southeast-1`). Turn on "Create database branch for deployment" for **Preview** so each preview gets its own Neon branch. This sets `DATABASE_URL` as a server-side env var. Nobody copies the connection string into Git or chat.
+2. **Neon** (done 4 Dec 2026): Neon project `eharmony-pilot`, region AWS Singapore (`aws-ap-southeast-1`), Postgres 17, database `eharmony`. Branches: `main` (pilot), `preview` (shared by all Vercel previews), `rehearsal-ticket-1` (where ticket 1's migrations were rehearsed). The app connects as login role `eharmony_web` (member of `eharmony_app`, plus read-only defaults), never as the owner `eharmony_owner`. `DATABASE_URL` is set in Vercel as a sensitive variable: `main` for Production, `preview` for Preview, each with its own password. The Neon Vercel integration is **not** installed, so previews share one branch instead of getting one each; install the integration later if per-PR branches are needed.
 3. **Local development**: create a Neon branch named `dev` from `main` and put its URL in `.env.local` (git-ignored). Agents only ever get this development URL.
 4. **Branch protection on `main`**: require a pull request and require the status check `checks` to pass before merging.
 5. **Deployment protection**: Vercel Authentication is on for previews, so preview URLs open only for members of the Camai team. The pilot URL is public; it holds synthetic data only.
@@ -41,7 +41,7 @@ Never `drizzle-kit push`. CI runs `drizzle-kit check` and fails if the schema an
 
 **Pilot migration routine (Aisya):** 1) export a backup of Neon `main` (or create a Neon branch from it as a restore point); 2) create a Neon branch from `main` and run `npm run db:migrate` against it; 3) smoke-test the preview; 4) run the same command against `main`. Migrations are additive, so rollback is "restore the branch", never a hand-edited down-migration.
 
-**App role (one-time, after the first migration).** Migration `0001_guards.sql` creates a NOLOGIN role `eharmony_app` with SELECT and INSERT only on `workflow_events`. In the Neon console, create a login role for the app (for example `eharmony_web`), then run `GRANT eharmony_app TO eharmony_web;` and use that role's connection string as the app's `DATABASE_URL`. Keep the owner role (which runs migrations) out of the app. The append-only trigger protects the audit trail either way, but the app should not run as the table owner.
+**App role (one-time, after the first migration; done on `main` 4 Dec 2026).** Migration `0001_guards.sql` creates a NOLOGIN role `eharmony_app` with SELECT and INSERT only on `workflow_events`. In the Neon console, create a login role for the app (for example `eharmony_web`), then run `GRANT eharmony_app TO eharmony_web;` and use that role's connection string as the app's `DATABASE_URL`. Keep the owner role (which runs migrations) out of the app. The append-only trigger protects the audit trail either way, but the app should not run as the table owner.
 
 ## Mock HRMIS key (ticket 2)
 
@@ -64,3 +64,11 @@ Sign-in is off (the page says "not available") until both settings below exist.
 5. **Local development without Neon Auth**: leave `NEON_AUTH_BASE_URL` empty, set `SESSION_SECRET` and `LOCAL_TEST_ACCOUNTS_PASSWORD` in `.env.local`, and run `npm run auth:link-test-accounts` (it links the accounts for local sign-in). This mode never runs on Vercel or in a production build.
 
 **Rate limits** live in `rate_limit_bucket` (ARCHITECTURE §5). To unlock an account during testing, wait 15 minutes; on a development branch you may also `DELETE FROM rate_limit_bucket WHERE key LIKE 'signin:%'` (counters only, no audit data).
+
+## Pilot database log
+
+| Date | Change | How | Rehearsed on |
+|---|---|---|---|
+| 4 Dec 2026 | Migrations `0000_schema`, `0001_guards` applied to `main`; `eharmony_web` created and granted `eharmony_app` | Each file's statements in one transaction through the Neon SQL API, with the matching `drizzle.__drizzle_migrations` rows (same hash `drizzle-kit migrate` writes), so `npm run db:migrate` sees both as applied. `main` was empty, so no backup was needed | `rehearsal-ticket-1` (14 tables, 3 triggers, app role can't UPDATE/DELETE `workflow_events`) |
+
+The synthetic seed (`npm run db:seed`) has not been loaded on the pilot yet.

@@ -98,6 +98,15 @@ suite('ticket 1: schema and database guards', () => {
     cappedVersionId = v1!.id
     uncappedVersionId = v2!.id
     otherServiceVersionId = v3!.id
+    // Ticket 4: applications pin only published versions, and a version is
+    // published once it has a route (0003_rule_guards.sql).
+    for (const id of [cappedVersionId, uncappedVersionId, otherServiceVersionId]) {
+      await db.insert(schema.routeSteps).values({ ruleVersionId: id, stepOrder: 1, role: 'verifier', allowedActions: ['verify'] })
+      await db
+        .update(schema.serviceRuleVersions)
+        .set({ publishedAt: new Date(), changeReason: 'Ticket 1 test fixture' })
+        .where(eq(schema.serviceRuleVersions.id, id))
+    }
   })
 
   afterAll(async () => {
