@@ -107,8 +107,10 @@ export const ruleVersionInput = z
     if (new Set(codes).size !== codes.length) ctx.addIssue({ code: 'custom', path: ['returnReasonCodes'], message: 'Reason codes must be unique' })
     const usesReasons = r.steps.some((s) => s.allowedActions.some((a) => (BACK_ACTIONS as readonly string[]).includes(a)))
     if (usesReasons && codes.length === 0) ctx.addIssue({ code: 'custom', path: ['returnReasonCodes'], message: 'A route with return or reject needs reason codes' })
-    if (r.checklist.some((i) => i.sensitivity === 'medical') && !r.documentAccess.medical?.length) {
-      ctx.addIssue({ code: 'custom', path: ['documentAccess'], message: 'Say which roles may open medical documents' })
+    for (const sensitivity of new Set(r.checklist.map((i) => i.sensitivity))) {
+      if (!r.documentAccess[sensitivity]?.length) {
+        ctx.addIssue({ code: 'custom', path: ['documentAccess'], message: `Say which roles may open ${sensitivity} documents` })
+      }
     }
   })
 

@@ -41,7 +41,11 @@ export interface ActionRequest {
   comment?: string | null
 }
 
-/** Earlier events on the same application, oldest first (from `workflow_events`). */
+/**
+ * Earlier events on the same application, oldest first (from `workflow_events`).
+ * Required, not optional: separation of duties must not pass just because a
+ * caller forgot to load the history.
+ */
 export interface PriorEvent {
   action: Action
   actorUserId: string
@@ -111,8 +115,13 @@ function refuse(refusal: Refusal, message: string): Transition {
  * current step's actions. Forward actions move to the next step (or to
  * Completed after the last); return goes back to the applicant, who
  * resubmits to step 1; reject ends it.
+ *
+ * Stored statuses: the engine moves straight to the next step's waiting
+ * status, so Verified, Approved and Handed over are never stored by it; the
+ * event's action (verify, approve, hand_over) records that step instead.
+ * They stay in the enum and in TERMINAL for safety.
  */
-export function decideTransition(rule: EngineRule, app: EngineApplication, req: ActionRequest, history: readonly PriorEvent[] = []): Transition {
+export function decideTransition(rule: EngineRule, app: EngineApplication, req: ActionRequest, history: readonly PriorEvent[]): Transition {
   const steps = [...rule.steps].sort((a, b) => a.stepOrder - b.stepOrder)
   const own = req.actorUserId === app.applicantUserId
 
@@ -136,7 +145,14 @@ export function decideTransition(rule: EngineRule, app: EngineApplication, req: 
   if (req.actorRole !== step.role) return refuse('wrong_role', `Step ${step.stepOrder} is for the ${step.role} role`)
   if (own) return refuse('self_action', 'No one acts on their own application')
 
-  if (req.action === 'approve' && rule.separateVerifierApprover && history.some((e) => e.action === 'verify' && e.actorUserId === req.actorUserId)) {
+  // Keyed on the approver step, not the action name, so any forward action an
+  // approver step allows (approve or hand_over) is covered.
+  if (
+    step.role === 'approver' &&
+    isForward(req.action) &&
+    rule.separateVerifierApprover &&
+    history.some((e) => e.action === 'verify' && e.actorUserId === req.actorUserId)
+  ) {
     return refuse('separation_of_duties', 'The approver may not be the person who verified this application')
   }
 

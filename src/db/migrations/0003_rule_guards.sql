@@ -4,7 +4,13 @@
 -- 1. A rule version is created as a draft (published_at IS NULL), gets its
 --    route steps, and is then published by setting published_at. A version
 --    can't be inserted already published.
--- 2. Publishing needs route steps numbered 1..n with no gap.
+-- 2. Publishing needs route steps numbered 1..n with no gap, and an
+--    effective_from no earlier than the service's latest published version.
+--    Two more publish rules are enforced only by the publish service,
+--    publishRuleVersion() in src/server/rules.ts, because they are hard to
+--    express in SQL: a mandatory control can't be removed or weakened, and
+--    each step has exactly one forward action matching its role. Every
+--    publish, including ticket 12's, must go through that function.
 -- 3. A published version is frozen: UPDATE and DELETE are refused, and so is
 --    any INSERT, UPDATE or DELETE of its route steps. A rule change is a new
 --    version, never an edit. TRUNCATE is refused on both tables.
@@ -12,13 +18,15 @@
 --    ticket 1 guard in 0001_guards.sql; the rest of that function is unchanged).
 --
 -- Rollback: DROP the four triggers and two functions below, and restore
--- eharmony_check_application_rules() from 0001_guards.sql. No data changes.
+-- eharmony_check_application_rules() from 0001_guards.sql. The columns,
+-- index and check constraint added by 0002 stay (harmless) unless dropped too.
 
 CREATE FUNCTION eharmony_guard_rule_version() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
   v_steps int;
   v_max smallint;
+  v_latest date;
 BEGIN
   IF TG_OP = 'TRUNCATE' THEN
     RAISE EXCEPTION '% is not allowed on service rules: published versions are read-only', TG_OP
@@ -52,6 +60,12 @@ BEGIN
     END IF;
     IF v_max <> v_steps THEN
       RAISE EXCEPTION 'Route steps must be numbered 1 to % with no gap', v_steps
+        USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT max(effective_from) INTO v_latest FROM service_rule_versions
+      WHERE service_id = NEW.service_id AND published_at IS NOT NULL AND id <> NEW.id;
+    IF v_latest IS NOT NULL AND NEW.effective_from < v_latest THEN
+      RAISE EXCEPTION 'A new rule version can''t take effect before % (the latest published version)', v_latest
         USING ERRCODE = 'check_violation';
     END IF;
   END IF;

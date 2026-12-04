@@ -19,7 +19,7 @@ import * as schema from '~/db/schema'
 import { seed } from '~/db/seed'
 import { MEDICAL_RULES_V1 } from '~/db/seed-rules'
 import { getRuleVersion, getRuleVersionInForce, malaysiaDate, publishRuleVersion, RuleError, toEngineRule, type RuleVersionInput } from '~/server/rules'
-import { decideTransition, type EngineApplication, type EngineRule, type Transition } from '~/server/workflow'
+import { decideTransition, type ActionRequest, type EngineApplication, type EngineRule, type PriorEvent, type Transition } from '~/server/workflow'
 
 const APPLICANT = 'user-applicant'
 const VERIFIER = 'user-verifier'
@@ -37,6 +37,11 @@ function at(status: EngineApplication['status'], currentStep: number | null): En
   return { status, currentStep, applicantUserId: APPLICANT }
 }
 
+/** Most tests have no earlier verify by the actor; the engine itself requires the history. */
+function decide(rule: EngineRule, app: EngineApplication, req: ActionRequest, history: readonly PriorEvent[] = []) {
+  return decideTransition(rule, app, req, history)
+}
+
 function refusal(t: Transition) {
   return t.ok ? 'accepted' : t.refusal
 }
@@ -44,21 +49,21 @@ function refusal(t: Transition) {
 describe('ticket 4: workflow engine core (pure)', () => {
   describe('main path: the medical route, from the pinned version', () => {
     it('runs Draft → Submitted → Pending approval → Sent to Finance → Completed (Paid)', () => {
-      const s1 = decideTransition(MEDICAL, at('draft', null), { action: 'submit', actorUserId: APPLICANT, actorRole: 'applicant' })
+      const s1 = decide(MEDICAL, at('draft', null), { action: 'submit', actorUserId: APPLICANT, actorRole: 'applicant' })
       expect(s1).toEqual({ ok: true, fromStatus: 'draft', toStatus: 'submitted', toStep: 1 })
-      const s2 = decideTransition(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: VERIFIER, actorRole: 'verifier' })
+      const s2 = decide(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: VERIFIER, actorRole: 'verifier' })
       expect(s2).toEqual({ ok: true, fromStatus: 'submitted', toStatus: 'pending_approval', toStep: 2 })
-      const s3 = decideTransition(MEDICAL, at('pending_approval', 2), { action: 'approve', actorUserId: APPROVER, actorRole: 'approver' }, [
+      const s3 = decide(MEDICAL, at('pending_approval', 2), { action: 'approve', actorUserId: APPROVER, actorRole: 'approver' }, [
         { action: 'submit', actorUserId: APPLICANT },
         { action: 'verify', actorUserId: VERIFIER },
       ])
       expect(s3).toEqual({ ok: true, fromStatus: 'pending_approval', toStatus: 'sent_to_finance', toStep: 3 })
-      const s4 = decideTransition(MEDICAL, at('sent_to_finance', 3), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' })
+      const s4 = decide(MEDICAL, at('sent_to_finance', 3), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' })
       expect(s4).toEqual({ ok: true, fromStatus: 'sent_to_finance', toStatus: 'completed', toStep: null })
     })
 
     it('returns to the applicant with a reason, and a resubmit starts again at step 1', () => {
-      const r = decideTransition(MEDICAL, at('pending_approval', 2), {
+      const r = decide(MEDICAL, at('pending_approval', 2), {
         action: 'return',
         actorUserId: APPROVER,
         actorRole: 'approver',
@@ -66,54 +71,60 @@ describe('ticket 4: workflow engine core (pure)', () => {
         comment: 'Receipt photo is blurred',
       })
       expect(r).toEqual({ ok: true, fromStatus: 'pending_approval', toStatus: 'returned', toStep: null })
-      const again = decideTransition(MEDICAL, at('returned', null), { action: 'submit', actorUserId: APPLICANT, actorRole: 'applicant' })
+      const again = decide(MEDICAL, at('returned', null), { action: 'submit', actorUserId: APPLICANT, actorRole: 'applicant' })
       expect(again).toEqual({ ok: true, fromStatus: 'returned', toStatus: 'submitted', toStep: 1 })
     })
 
     it('allows the same person to verify and approve only when the version switches separation of duties off', () => {
       const req = { action: 'approve' as const, actorUserId: APPROVER, actorRole: 'approver' as const }
       const history = [{ action: 'verify' as const, actorUserId: APPROVER }]
-      expect(refusal(decideTransition(MEDICAL, at('pending_approval', 2), req, history))).toBe('separation_of_duties')
-      expect(refusal(decideTransition({ ...MEDICAL, separateVerifierApprover: false }, at('pending_approval', 2), req, history))).toBe('accepted')
+      expect(refusal(decide(MEDICAL, at('pending_approval', 2), req, history))).toBe('separation_of_duties')
+      expect(refusal(decide({ ...MEDICAL, separateVerifierApprover: false }, at('pending_approval', 2), req, history))).toBe('accepted')
     })
+  })
+
+  it('applies separation of duties to any forward action on an approver step, not just approve', () => {
+    const handOver: EngineRule = { ...MEDICAL, steps: [MEDICAL.steps[0]!, { stepOrder: 2, role: 'approver', allowedActions: ['hand_over'] }] }
+    const t = decide(handOver, at('pending_approval', 2), { action: 'hand_over', actorUserId: APPROVER, actorRole: 'approver' }, [{ action: 'verify', actorUserId: APPROVER }])
+    expect(refusal(t)).toBe('separation_of_duties')
   })
 
   describe('failure path: a transition that is not in the route is refused', () => {
     it('refuses approve while the application is at the verifier step (no skipping)', () => {
-      const t = decideTransition(MEDICAL, at('submitted', 1), { action: 'approve', actorUserId: APPROVER, actorRole: 'approver' })
+      const t = decide(MEDICAL, at('submitted', 1), { action: 'approve', actorUserId: APPROVER, actorRole: 'approver' })
       expect(refusal(t)).toBe('not_in_route')
     })
 
     it('refuses mark_paid before approval, and reject at the verifier step (not in v1 route)', () => {
-      expect(refusal(decideTransition(MEDICAL, at('pending_approval', 2), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' }))).toBe('not_in_route')
+      expect(refusal(decide(MEDICAL, at('pending_approval', 2), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' }))).toBe('not_in_route')
       expect(
-        refusal(decideTransition(MEDICAL, at('submitted', 1), { action: 'reject', actorUserId: VERIFIER, actorRole: 'verifier', reasonCode: 'OTHER', comment: 'x' })),
+        refusal(decide(MEDICAL, at('submitted', 1), { action: 'reject', actorUserId: VERIFIER, actorRole: 'verifier', reasonCode: 'OTHER', comment: 'x' })),
       ).toBe('not_in_route')
     })
 
     it('refuses a role that is not mapped to the current step', () => {
-      expect(refusal(decideTransition(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: APPROVER, actorRole: 'approver' }))).toBe('wrong_role')
-      expect(refusal(decideTransition(MEDICAL, at('draft', null), { action: 'submit', actorUserId: VERIFIER, actorRole: 'applicant' }))).toBe('wrong_role')
+      expect(refusal(decide(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: APPROVER, actorRole: 'approver' }))).toBe('wrong_role')
+      expect(refusal(decide(MEDICAL, at('draft', null), { action: 'submit', actorUserId: VERIFIER, actorRole: 'applicant' }))).toBe('wrong_role')
     })
 
     it('refuses acting on your own application', () => {
-      const t = decideTransition(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: APPLICANT, actorRole: 'verifier' })
+      const t = decide(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: APPLICANT, actorRole: 'verifier' })
       expect(refusal(t)).toBe('self_action')
     })
 
     it('refuses a return without a reason code or comment, or with a code not in the version', () => {
       const base = { action: 'return' as const, actorUserId: VERIFIER, actorRole: 'verifier' as const }
-      expect(refusal(decideTransition(MEDICAL, at('submitted', 1), { ...base, comment: 'missing code' }))).toBe('reason_required')
-      expect(refusal(decideTransition(MEDICAL, at('submitted', 1), { ...base, reasonCode: 'DOC_MISSING', comment: '   ' }))).toBe('reason_required')
-      expect(refusal(decideTransition(MEDICAL, at('submitted', 1), { ...base, reasonCode: 'MADE_UP', comment: 'x' }))).toBe('unknown_reason_code')
+      expect(refusal(decide(MEDICAL, at('submitted', 1), { ...base, comment: 'missing code' }))).toBe('reason_required')
+      expect(refusal(decide(MEDICAL, at('submitted', 1), { ...base, reasonCode: 'DOC_MISSING', comment: '   ' }))).toBe('reason_required')
+      expect(refusal(decide(MEDICAL, at('submitted', 1), { ...base, reasonCode: 'MADE_UP', comment: 'x' }))).toBe('unknown_reason_code')
     })
 
     it('refuses any action once Rejected or Paid, and a status that does not match the step', () => {
       const verify = { action: 'verify' as const, actorUserId: VERIFIER, actorRole: 'verifier' as const }
-      expect(refusal(decideTransition(MEDICAL, at('rejected', null), verify))).toBe('not_actionable')
-      expect(refusal(decideTransition(MEDICAL, at('completed', null), verify))).toBe('not_actionable')
-      expect(refusal(decideTransition(MEDICAL, at('pending_approval', 1), verify))).toBe('invalid_state')
-      expect(refusal(decideTransition(MEDICAL, at('submitted', 9), verify))).toBe('invalid_state')
+      expect(refusal(decide(MEDICAL, at('rejected', null), verify))).toBe('not_actionable')
+      expect(refusal(decide(MEDICAL, at('completed', null), verify))).toBe('not_actionable')
+      expect(refusal(decide(MEDICAL, at('pending_approval', 1), verify))).toBe('invalid_state')
+      expect(refusal(decide(MEDICAL, at('submitted', 9), verify))).toBe('invalid_state')
     })
   })
 })
@@ -238,14 +249,16 @@ suite('ticket 4: versioned service rules (database)', () => {
 
     it('drives the engine from the pinned version read back from the database', async () => {
       const rule = toEngineRule((await getRuleVersion(db, v1Id))!)
-      const t = decideTransition(rule, at('submitted', 1), { action: 'verify', actorUserId: VERIFIER, actorRole: 'verifier' })
+      const t = decide(rule, at('submitted', 1), { action: 'verify', actorUserId: VERIFIER, actorRole: 'verifier' })
       expect(t).toEqual({ ok: true, fromStatus: 'submitted', toStatus: 'pending_approval', toStep: 2 })
     })
 
     it('gives concurrent publishes distinct version numbers', async () => {
       const input = { ...v2Input, effectiveFrom: '2027-02-01', changeReason: 'Synthetic test: concurrent publish' }
       const [a, b] = await Promise.all([publishRuleVersion(db, 'a', input, { publishedBy: adminUserId }), publishRuleVersion(db, 'a', input, { publishedBy: adminUserId })])
-      expect([a.version, b.version].sort()).toEqual([3, 4])
+      expect([a.version, b.version].sort((x, y) => x - y)).toEqual([3, 4])
+      // Same effective date: the higher version is in force.
+      expect((await getRuleVersionInForce(db, 'a', '2027-02-01'))!.version).toBe(4)
     })
 
     it('uses the Malaysian date for "today"', () => {
@@ -305,6 +318,34 @@ suite('ticket 4: versioned service rules (database)', () => {
       expect(pin.message).toMatch(/only be pinned to a published/)
 
       // A draft is still editable and deletable (ticket 12's "Save draft").
+      await db.delete(schema.routeSteps).where(eq(schema.routeSteps.ruleVersionId, draft!.id))
+      await db.delete(schema.serviceRuleVersions).where(eq(schema.serviceRuleVersions.id, draft!.id))
+    })
+
+    it('refuses un-publishing a version, and moving a draft step into a published version', async () => {
+      const unpub = await failure(() => db.update(schema.serviceRuleVersions).set({ publishedAt: null }).where(eq(schema.serviceRuleVersions.id, v1Id)))
+      expect(unpub.message).toMatch(/published and read-only: UPDATE/)
+
+      const [draft] = await db.insert(schema.serviceRuleVersions).values({ serviceId, version: 91, effectiveFrom: '2027-03-01' }).returning()
+      const [step] = await db.insert(schema.routeSteps).values({ ruleVersionId: draft!.id, stepOrder: 1, role: 'verifier', allowedActions: ['verify'] }).returning()
+      const move = await failure(() => db.update(schema.routeSteps).set({ ruleVersionId: v1Id, stepOrder: 9 }).where(eq(schema.routeSteps.id, step!.id)))
+      expect(move.message).toMatch(/read-only: UPDATE/)
+      await db.delete(schema.routeSteps).where(eq(schema.routeSteps.id, step!.id))
+      await db.delete(schema.serviceRuleVersions).where(eq(schema.serviceRuleVersions.id, draft!.id))
+    })
+
+    it('never resolves a draft as the version in force', async () => {
+      // A draft dated before every published version, and dated in the far future.
+      const [early] = await db.insert(schema.serviceRuleVersions).values({ serviceId, version: 92, effectiveFrom: '2026-01-02' }).returning()
+      expect((await getRuleVersionInForce(db, 'a', '2026-06-01'))!.version).toBe(1)
+      await db.delete(schema.serviceRuleVersions).where(eq(schema.serviceRuleVersions.id, early!.id))
+    })
+
+    it('refuses, in the database, publishing a version dated before the latest published one', async () => {
+      const [draft] = await db.insert(schema.serviceRuleVersions).values({ serviceId, version: 93, effectiveFrom: '2026-02-01', changeReason: 'Synthetic test: backdated' }).returning()
+      await db.insert(schema.routeSteps).values({ ruleVersionId: draft!.id, stepOrder: 1, role: 'verifier', allowedActions: ['verify'] })
+      const err = await failure(() => db.update(schema.serviceRuleVersions).set({ publishedAt: new Date() }).where(eq(schema.serviceRuleVersions.id, draft!.id)))
+      expect(err.message).toMatch(/can't take effect before/)
       await db.delete(schema.routeSteps).where(eq(schema.routeSteps.ruleVersionId, draft!.id))
       await db.delete(schema.serviceRuleVersions).where(eq(schema.serviceRuleVersions.id, draft!.id))
     })

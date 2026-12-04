@@ -36,7 +36,7 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 
 | Rule | Where it's enforced | Ticket | Test |
 |---|---|---|---|
-| No one verifies or approves their own application | §5 self-approval check, repeated in the transaction | 7, 8 | Verifier/approver acting on own application refused |
+| No one verifies or approves their own application | §5 self-approval check, repeated in the transaction; §6 engine refuses `self_action` | 4, 7, 8 | Ticket 4: `tests/ticket-04-service-rules.test.ts` (engine refuses a verifier acting on their own application); tickets 7, 8: in the action transaction |
 | Only the role mapped to a step can act on it | §3 role guard, §6 role and scope check | 3, 7, 8 | Other-RC verifier can't see or act; wrong role gets view-only |
 | Audit events are never edited or deleted | §5 no grant + trigger | 1 | `tests/ticket-01-schema-guards.test.ts` (UPDATE, DELETE, TRUNCATE refused; app role has no grant) |
 | An application never skips a step | §6 transitions from pinned `route_steps` | 4, 8 | Ticket 4: `tests/ticket-04-service-rules.test.ts` (approve at the verifier step, and mark paid before approval, refused by the engine); ticket 8: in the action transaction |
