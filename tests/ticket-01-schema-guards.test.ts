@@ -64,6 +64,8 @@ suite('ticket 1: schema and database guards', () => {
     const url = new URL(baseUrl!)
     url.pathname = `/${dbName}`
     pool = new pg.Pool({ connectionString: url.toString(), max: 2 })
+    // DROP DATABASE ... WITH (FORCE) at the end ends idle connections; that's expected.
+    pool.on('error', () => undefined)
     db = drizzle(pool, { schema })
 
     // Main path part 1: the generated migration files apply to a fresh database.
