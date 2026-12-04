@@ -4,10 +4,12 @@
 //
 // The 34 RCs are placeholders with realistic location types. The real RC list
 // replaces them once MMEA HR confirms it (it is reference data, not personal data).
-// Services, rules and routes: see seed-rules.ts (ticket 4).
+// Services, rules and routes: see seed-rules.ts (ticket 4). Closed services
+// and guidelines: see seed-guidelines.ts (ticket 5).
 import { eq } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import * as schema from './schema.ts'
+import { seedServicesPage } from './seed-guidelines.ts'
 import { seedServiceRules } from './seed-rules.ts'
 
 type LocationType = (typeof schema.locationType.enumValues)[number]
@@ -68,5 +70,6 @@ export async function seed(db: Db): Promise<void> {
     }
 
     await seedServiceRules(tx)
+    await seedServicesPage(tx)
   })
 }
