@@ -11,6 +11,7 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as schema from '~/db/schema'
 import { seed, SYNTHETIC_USERS } from '~/db/seed'
+import { dropTestDatabase } from './helpers/drop-test-database'
 
 const baseUrl = process.env.TEST_DATABASE_URL
 if (!baseUrl && process.env.CI) throw new Error('TEST_DATABASE_URL must be set in CI: the database guards must be tested')
@@ -112,7 +113,7 @@ suite('ticket 1: schema and database guards', () => {
   afterAll(async () => {
     await pool?.end()
     if (admin) {
-      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+      await dropTestDatabase(admin, dbName)
       await admin.end()
     }
   })

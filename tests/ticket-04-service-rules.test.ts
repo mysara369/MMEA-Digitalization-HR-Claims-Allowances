@@ -20,6 +20,7 @@ import { seed } from '~/db/seed'
 import { MEDICAL_RULES_V1 } from '~/db/seed-rules'
 import { getRuleVersion, getRuleVersionInForce, malaysiaDate, publishRuleVersion, RuleError, toEngineRule, type RuleVersionInput } from '~/server/rules'
 import { decideTransition, type ActionRequest, type EngineApplication, type EngineRule, type PriorEvent, type Transition } from '~/server/workflow'
+import { dropTestDatabase } from './helpers/drop-test-database'
 
 const APPLICANT = 'user-applicant'
 const VERIFIER = 'user-verifier'
@@ -191,7 +192,7 @@ suite('ticket 4: versioned service rules (database)', () => {
   afterAll(async () => {
     await pool?.end()
     if (admin) {
-      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+      await dropTestDatabase(admin, dbName)
       await admin.end()
     }
   })
