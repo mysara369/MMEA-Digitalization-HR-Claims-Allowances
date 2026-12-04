@@ -231,6 +231,8 @@ dbSuite('ticket 2: personnel_ref refresh (real Postgres)', () => {
     const url = new URL(baseUrl!)
     url.pathname = `/${dbName}`
     pool = new pg.Pool({ connectionString: url.toString(), max: 2 })
+    // DROP DATABASE ... WITH (FORCE) at the end ends idle connections; that's expected.
+    pool.on('error', () => undefined)
     db = drizzle(pool, { schema })
     await migrate(db, { migrationsFolder: 'src/db/migrations' })
     await seed(db)

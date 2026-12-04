@@ -51,7 +51,19 @@ The mock HRMIS at `/mock-hrmis/v1` serves synthetic personnel to the personnel a
 2. In the Vercel project, Settings → Environment Variables, add `HRMIS_API_KEY` for Preview and Production (mark it Sensitive). Use a different value for each.
 3. Leave `HRMIS_BASE_URL` unset: the adapter then calls this deployment's own mock at `https://$VERCEL_URL/mock-hrmis/v1`.
 
-**Known check for ticket 3.** If Vercel Deployment Protection is on for previews, the server's call to its own preview URL may be stopped by Vercel before it reaches the mock (the adapter reports `unauthorized`). Ticket 3 is the first to call the adapter on a deployment; if it happens, use Vercel's "Protection Bypass for Automation" secret rather than turning protection off.
+**Known check for the first ticket that calls the adapter on a deployment** (ticket 6, `GET /me/dependants`; ticket 3 doesn't call it). If Vercel Deployment Protection is on for previews, the server's call to its own preview URL may be stopped by Vercel before it reaches the mock (the adapter reports `unauthorized`). If it happens, use Vercel's "Protection Bypass for Automation" secret rather than turning protection off.
+
+## Sign-in and test accounts (ticket 3)
+
+Sign-in is off (the page says "not available") until both settings below exist.
+
+1. **Neon Auth**: turn on Auth for the Neon project (Neon console → Auth). Each branch gets its own Auth URL. Add the pilot domain (`eharmony-pilot-camai.vercel.app`) and `http://localhost:3000` as trusted domains. For the synthetic `@eharmony.test` accounts, turn off email verification (no mail can reach them).
+2. **Vercel env vars** (Settings → Environment Variables, mark both Sensitive): `NEON_AUTH_BASE_URL` = the branch's Auth URL; `SESSION_SECRET` = a fresh random value (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), different for Preview and Production. Never a `VITE_` variable.
+3. **Test accounts** (one per role, `syn-0001@eharmony.test` … `syn-0601@eharmony.test`): with `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `TEST_ACCOUNTS_PASSWORD` and `APP_ORIGIN` set for the branch, run `npm run db:seed` then `npm run auth:link-test-accounts`. It creates each account in Neon Auth (or signs in if it exists) and stores its Neon Auth user id in `users.auth_subject`. It only updates `auth_subject` on the nine seeded `SYN-` users; nothing is deleted. All nine accounts share `TEST_ACCOUNTS_PASSWORD` (synthetic accounts only). If an account already exists in Neon Auth with another password, the script stops with an error: reset that password in the Neon console and run it again. Agents run it on the dev branch; Aisya runs it on the pilot.
+4. **After creating the accounts**, turn off public sign-up in Neon Auth if the console allows it. An account someone else registers can't sign in to eHARMONY anyway (it is linked to no user), but there is no reason to collect them.
+5. **Local development without Neon Auth**: leave `NEON_AUTH_BASE_URL` empty, set `SESSION_SECRET` and `LOCAL_TEST_ACCOUNTS_PASSWORD` in `.env.local`, and run `npm run auth:link-test-accounts` (it links the accounts for local sign-in). This mode never runs on Vercel or in a production build.
+
+**Rate limits** live in `rate_limit_bucket` (ARCHITECTURE §5). To unlock an account during testing, wait 15 minutes; on a development branch you may also `DELETE FROM rate_limit_bucket WHERE key LIKE 'signin:%'` (counters only, no audit data).
 
 ## Pilot database log
 

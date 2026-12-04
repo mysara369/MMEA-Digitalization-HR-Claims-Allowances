@@ -55,6 +55,14 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 | Users and roles admin | System admin | Assign roles with RC and service scope; flags a verifier/approver conflict for the same RC and service |
 | Handover exports | System admin, HR | Lists `integration_outbox` records due to HRMIS, JPA or Finance; exports a CSV/PDF pack and marks it exported. **No mockup yet** (§9) |
 
+**How sign-in works (ticket 3; approach agreed 4 Dec 2026).**
+- The sign-in form posts to our own server (`POST /api/auth/sign-in`). The browser never calls the identity service. The server checks the password through one `IdentityProvider` interface (`src/adapters/identity`): `NeonAuthProvider` for the pilot, and the real identity source (decision 9) later as a new class plus one line in `createIdentityProvider()`. A `LocalTestProvider` for the seeded `SYN-` accounts is used only on a developer's machine, never on Vercel or in a production build.
+- **One message** for every refused sign-in: wrong password, unknown account, unverified or deactivated account, an account not linked to a user, or a user with no role. An identity-service outage is "not available" (503), never "wrong password".
+- **Session:** a signed cookie (HMAC-SHA256 with `SESSION_SECRET`), `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax` and 8 hours, holding only the user id and its expiry. No sessions table. Every request re-reads `users.is_active` and `role_assignments`, so a deactivation or a role change takes effect on the next request. Signing out clears the cookie. Known limit: sign-out can't revoke a copied cookie, which stays valid until it expires (at most 8 hours) unless the user is deactivated; a sessions table is the upgrade if instant server-side revocation is needed (for example, for admin and auditor).
+- **Linking:** `users.auth_subject` holds the identity service's user id. It is set only by `npm run auth:link-test-accounts` (and later the Users admin, ticket 12). Sign-in never links an account by its email, because then anyone who registered a matching email would get that user's roles. Test accounts are `syn-0001@eharmony.test` and so on, one per role.
+- **Role guard:** `withApiAuth()` on every `/api/v1` route answers 401 (not signed in), 429 (over the API limit) or 403 (wrong role); record-level scope uses `hasRole(p, role, { rcId, serviceId })` from `role_assignments`, where a null RC or service means all. Pages run the same check on the server (`beforeLoad`) and show "No access" to the wrong role. Each role lands on its home page: verifier, approver and Finance on the Work queue, management on the Dashboard, the auditor on the Audit trail, the admin on Admin, and an applicant on My applications.
+- Sign-in attempts are logged privately (outcome only: no email, password, IP or token). They are not audit events, because `workflow_events` belongs to an application.
+
 Notifications are a bell in the page header on every signed-in page (no separate page). The applicant's timeline sits inside "My applications".
 
 Applicant and approver pages are built for phones first.
@@ -81,6 +89,8 @@ All `/api/v1` routes require authentication and return only the fields the calle
 | `GET /admin/users`, `PUT /admin/users/{id}/roles` | Role assignments with RC and service scope | System admin |
 | `GET /outbox`, `POST /outbox/export` | Handover records and export pack | System admin, HR |
 | `GET /mock-hrmis/v1/personnel/{serviceNo}`, `…/personnel/{serviceNo}/dependants`, `…/rcs/{rcCode}/personnel?page=&pageSize=` | Synthetic personnel and family records (the three `PersonnelSource` reads). Every other method gets 405: HRMIS is read-only to eHARMONY | Internal (adapter only): bearer `HRMIS_API_KEY`; on Vercel it answers 503 until the key is set (ticket 2) |
+| `POST /api/auth/sign-in`, `POST /api/auth/sign-out` | Checks the password with the identity provider, applies the sign-in rate limits, sets or clears the session cookie. JSON only, same origin only. Outside `/api/v1` because it serves our own sign-in page | Public (ticket 3) |
+| `GET /api/v1/me` | The signed-in user's service number, name, roles and home page | Any signed-in user (ticket 3) |
 | `GET /health` (page), `GET /api/health` | Build version, commit, environment and database reachability. Outside `/api/v1`; returns no personal data and never the connection string | Public (no sign-in), so a deploy can be checked from a phone (ticket 0) |
 
 The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes and errors follow book 4.5. Users see a helpful message; the detail goes to private logs, never with medical or personal data.
@@ -91,7 +101,7 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 |---|---|---|
 | `responsibility_centres` | 34 RCs, with `location_type` (HQ, state base, remote station) | Reference. `location_type` feeds the accessibility KPI |
 | `personnel_ref` | Read-only copy from (mock) HRMIS | `source`, `synced_at` |
-| `users` | Sign-in identity → `personnel_ref` | Auth via Neon Auth (pilot) |
+| `users` | Sign-in identity → `personnel_ref` | Auth via Neon Auth (pilot). `auth_subject` = the identity service's user id, set by explicit linking only (§3). `is_active` is checked on every request |
 | `role_assignments` | user, role, RC scope, service scope | Roles decided here, not in screens (book 3.6) |
 | `services` | The pilot services | |
 | `service_rule_versions` | Checklist (each item with its `control_tag`, and an optional `requiredWhen` condition such as Form K only for a private facility), route, entitlement, SLA, `circular_ref`, which roles may open each document sensitivity, return reason codes, `separate_verifier_approver`, `effective_from`, `change_reason`, `published_at`, `published_by` | **Versioned.** A rule change creates a new version and never edits the old one. A version with no `published_at` is a draft; once published it is frozen (database guard below). The version in force on a date is the newest published version with `effective_from` on or before it (Malaysian date) (ticket 4) |
@@ -102,7 +112,7 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 | `notifications` | recipient, event, read flag | In-app channel |
 | `guidelines` | Documents and links per service | Centralised references |
 | `integration_outbox` | Outcome records due to HRMIS or JPA, export status | Exported by hand in version 1 |
-| `rate_limit_bucket` | Counters for sign-in, upload, API | Book 4.4 |
+| `rate_limit_bucket` | Counters for sign-in, upload, API | Book 4.4. Fixed windows, one atomic upsert per hit; windows older than a day are swept. Keys hold an HMAC of the email or IP, never the value. Limits (ticket 3, `src/server/rate-limit.ts`): sign-in 5 refused attempts per 15 minutes per account (successful sign-ins don't count; unknown accounts are limited like real ones) and 100 attempts per 15 minutes per client address (a remote station may share one IP; the address is the one Vercel sets, never a client-supplied `X-Forwarded-For`), both checked before the password. Accepted trade-off: anyone can lock a known account out of sign-in for 15 minutes with 5 bad attempts; API 120 a minute per user; uploads 30 an hour per user (wired by ticket 6). Over the limit: 429 with `Retry-After` |
 
 **Database-level guards** (not just app code):
 - The app's database role (`eharmony_app`, a NOLOGIN group role the app's login role belongs to) has no `UPDATE`, `DELETE` or `TRUNCATE` on `workflow_events`, and a trigger rejects all three for every role, the table owner included. An application with audit events can't be deleted (foreign key).
@@ -132,7 +142,7 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 |---|---|---|---|
 | Neon (PostgreSQL) | Database, branches for previews and migrations | Yes, connection string | Server only |
 | Object storage (Vercel Blob, Cloudflare R2 or S3, to be chosen) | Documents | Yes | Private bucket; signed links only after a role check; never log a link |
-| Neon Auth | Pilot sign-in, test accounts | Yes | Real deployment: identity source per MMEA ICT (open decision) |
+| Neon Auth | Pilot sign-in, test accounts | Yes: `NEON_AUTH_BASE_URL` (server-only); our own `SESSION_SECRET` signs the cookie | Called only by the server, behind `IdentityProvider` (§3). Add the deployment's domain to the branch's trusted domains. Real deployment: identity source per MMEA ICT (open decision 9) |
 | Vercel | Hosting, preview per branch | Deploy token stays with Aisya | Pilot only; see §8 |
 | Email/SMS provider | Notifications | Yes | Open decision; in-app first |
 | Sentry (optional) | Error alerts | Yes | Turn off request bodies; no personal or medical data |
