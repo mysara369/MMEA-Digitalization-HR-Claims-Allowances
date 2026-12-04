@@ -44,7 +44,7 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 | Page | Who | Notes |
 |---|---|---|
 | Sign in | All | Generic errors; don't reveal whether an account exists |
-| Services and guidelines | All | Per service: rules, checklist, circular references, version in force |
+| Services and guidelines | All | Per service: who can claim, checklist, route, cap, circular references, version in force, guidelines. Closed services are listed as "Scope pending" |
 | New application | Applicant | Form plus uploads; completeness check before submit |
 | My applications + timeline | Applicant | Status, current holder, dated steps |
 | Work queue | Verifier, approver, Finance | Only items routed to the user's role and RC scope |
@@ -63,6 +63,8 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 - **Role guard:** `withApiAuth()` on every `/api/v1` route answers 401 (not signed in), 429 (over the API limit) or 403 (wrong role); record-level scope uses `hasRole(p, role, { rcId, serviceId })` from `role_assignments`, where a null RC or service means all. Pages run the same check on the server (`beforeLoad`) and show "No access" to the wrong role. Each role lands on its home page: verifier, approver and Finance on the Work queue, management on the Dashboard, the auditor on the Audit trail, the admin on Admin, and an applicant on My applications.
 - Sign-in attempts are logged privately (outcome only: no email, password, IP or token). They are not audit events, because `workflow_events` belongs to an application.
 
+**How the services page works (ticket 5).** `/services` and `GET /api/v1/services` call the same domain functions in `src/server/services.ts`. Everything about a service's rules comes from the published rule version in force today (Malaysian date) and the `guidelines` table; the page holds no rule text. What applicants see is a view of the rule: checklist (with medical items marked), route roles, cap, SLA, circular reference and the version's change note, which names any placeholder values. Who may open each document sensitivity and the return reason codes are left out (staff screens show them). "Who can claim" is the service's `description`, a plain-language summary; the binding conditions stay in the versioned rule and the circulars. A service is *open* only if `services.status` is open **and** a published version is in force; otherwise it shows "Scope pending" (closed) or "Rules not published". `assertServiceOpen()` is the server check that ticket 6's create-draft calls. Every signed-in role can open the page.
+
 Notifications are a bell in the page header on every signed-in page (no separate page). The applicant's timeline sits inside "My applications".
 
 Applicant and approver pages are built for phones first.
@@ -73,7 +75,7 @@ All `/api/v1` routes require authentication and return only the fields the calle
 
 | Route | Does | Access |
 |---|---|---|
-| `GET /services`, `GET /services/{id}` | Services, current rules, checklist | Any signed-in user |
+| `GET /services`, `GET /services/{id}` | Services, the rules in force (applicant view), guidelines. `{id}` is the service code, e.g. `a` (ticket 5) | Any signed-in user |
 | `POST /applications` | Create draft | Applicant |
 | `POST /applications/{id}/documents` | Upload (type and size limits, rate-limited) | Owner, while in Draft or Returned |
 | `POST /applications/{id}/submit` | Completeness check, then Submitted | Owner |
@@ -110,7 +112,7 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 | `application_documents` | storage key, type, `sensitivity` (e.g. medical), size, hash, `page_count` | Files are never in the database. `page_count` feeds the paper-avoided KPI |
 | `workflow_events` | application, actor, role, action, from → to status, comment, `reason_code` (for returns and rejections), `channel` (phone or desktop), timestamp | **Append-only audit trail.** Also the source of every TAT figure |
 | `notifications` | recipient, event, read flag | In-app channel |
-| `guidelines` | Documents and links per service | Centralised references |
+| `guidelines` | Documents and links per service | Centralised references. Not versioned: they are reference copies, and the binding rule text is in the rule version. Pilot rows point at **public** government documents served from `public/guidelines/` (PDF metadata stripped). MMEA's internal BSM-CP documents are never committed (the repository is public); they are cited in `circular_ref` and can move to private storage with signed links after ticket 6 |
 | `integration_outbox` | Outcome records due to HRMIS or JPA, export status | Exported by hand in version 1 |
 | `rate_limit_bucket` | Counters for sign-in, upload, API | Book 4.4. Fixed windows, one atomic upsert per hit; windows older than a day are swept. Keys hold an HMAC of the email or IP, never the value. Limits (ticket 3, `src/server/rate-limit.ts`): sign-in 5 refused attempts per 15 minutes per account (successful sign-ins don't count; unknown accounts are limited like real ones) and 100 attempts per 15 minutes per client address (a remote station may share one IP; the address is the one Vercel sets, never a client-supplied `X-Forwarded-For`), both checked before the password. Accepted trade-off: anyone can lock a known account out of sign-in for 15 minutes with 5 bad attempts; API 120 a minute per user; uploads 30 an hour per user (wired by ticket 6). Over the limit: 429 with `Retry-After` |
 
@@ -183,6 +185,8 @@ No paid AI calls and no payments.
 15. Medical claim limits. **Settled 4 Dec 2026 from MyPPSM Kemudahan Perubatan v1.0 (2022) SR.2.1.1:** there is no single cap, so `entitlement_cap_sen` is empty for (a). Limits depend on the item (e.g. KKM support before KP approves orthopaedic equipment over RM10,000; ceiling prices for prostheses, wheelchairs and low-vision aids) and stay with the verifier and the guide. If per-item limits are wanted in the system later, that needs a new rule field. Equipment over RM1,000 must also be recorded in the service book: an HRMIS hand-over item for tickets 9 and 13.
 17. Medical services seeded (ticket 4 follow-up, 4 Dec 2026). (a) covers Borang 1/09 and 2/09 and ends at Paid. Overseas treatment, Borang 3/09, is a separate service, `a-overseas`, because it is a pre-approval that JPA's Jemaah Pegawai decides (SR.2.1.1(I)); MMEA's route ends when KP supports it and it is handed over to JPA. Both routes have two HR checks (PTJ, then CP at HQ, which recommends to KP); both use the `verifier` role until decision 5, and which verifier holds which step is RC scope (tickets 3, 7). Lampiran SR.2.3.1 is a hospital guarantee letter, not a claim document, so it is not on the checklist.
 16. Rule changes in the audit trail: a published version records who published it, when and why (`published_by`, `published_at`, `change_reason`) and can't be changed. `workflow_events` belongs to applications, so the audit trail page (ticket 11) must also list rule publishes from `service_rule_versions`, as the mockup shows.
+17. Source documents for the pilot services (4 Dec 2026). The medical sources (MyPPSM Kemudahan Perubatan v1.0 (2022), Bab F, Borang 1/09, 2/09, 3/09, SR.2.3.1, internal BSM-CP-PK-2026/20) differ from the v1 seed in cap, forms, checklist and route; ticket 4's follow-up corrects v1 before the pilot is seeded. Camai chose to cover all three medical forms: 1/09 and 2/09 in service (a), and 3/09 as a separate pre-approval service (a-overseas) that ends at hand-over to JPA. The services page shows both, each with its own guidelines. Warm clothing sources are summarised in `docs/sources/warm-clothing.md` for ticket 15.
+18. Warm clothing completion: the internal process ends with HR preparing a Kew.8 and recording the approval in the service book, not with a Finance payment. Ticket 15 must decide whether b2's last step is Finance `mark_paid` or an HR `hand_over` with an `integration_outbox` record for HRMIS (see `docs/sources/warm-clothing.md`).
 
 ## 10. Repo layout (proposed)
 
