@@ -1,0 +1,17 @@
+node_modules/
+.output/
+.vercel/
+.nitro/
+.tanstack/
+dist/
+coverage/
+*.log
+.DS_Store
+
+# Local environment files hold secrets. Only .env.example is committed.
+.env
+.env.*
+!.env.example
+
+# Test fixtures for the VITE_ secret check (synthetic, fake values)
+!tests/fixtures/**/.env*
