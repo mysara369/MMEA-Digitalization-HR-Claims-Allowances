@@ -18,7 +18,7 @@ import { testAccountEmail } from '~/adapters/identity'
 import { LocalTestProvider, localSubject } from '~/adapters/identity/local-test-provider'
 import * as schema from '~/db/schema'
 import { seed } from '~/db/seed'
-import { CLOSED_SERVICES, MEDICAL_GUIDELINES, OVERSEAS_GUIDELINES, WARM_CLOTHING_GUIDELINES } from '~/db/seed-guidelines'
+import { CEREMONIAL_ATTIRE_GUIDELINES, CLOSED_SERVICES, MEDICAL_GUIDELINES, OVERSEAS_GUIDELINES, WARM_CLOTHING_GUIDELINES } from '~/db/seed-guidelines'
 import { MEDICAL_RULES_V1, OVERSEAS_RULES_V1 } from '~/db/seed-rules'
 import { PAGE_ROLES, ROLES } from '~/lib/pages'
 import { conditionLabel, formatDate, formatSen, routeStepLabel, stepLabel } from '~/lib/service-labels'
@@ -58,7 +58,7 @@ describe('ticket 5: display wording (pure)', () => {
     expect(pageAccess(p, '/services').status).toBe('ok')
   })
   it('serves every seeded guideline from public/guidelines, and nothing internal', () => {
-    for (const g of [...MEDICAL_GUIDELINES, ...OVERSEAS_GUIDELINES, ...WARM_CLOTHING_GUIDELINES]) {
+    for (const g of [...MEDICAL_GUIDELINES, ...OVERSEAS_GUIDELINES, ...WARM_CLOTHING_GUIDELINES, ...CEREMONIAL_ATTIRE_GUIDELINES]) {
       expect(g.url).toMatch(/^\/guidelines\/[a-z0-9-]+\.pdf$/)
       expect(existsSync(`public${g.url}`)).toBe(true)
     }

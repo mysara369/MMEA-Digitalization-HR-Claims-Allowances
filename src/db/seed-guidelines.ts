@@ -104,6 +104,20 @@ export const WARM_CLOTHING_GUIDELINES: GuidelineSeed[] = [
   },
 ]
 
+/**
+ * Ceremonial attire allowance (b1). Public JPA circular only. NOT seeded here:
+ * ticket 15 seeds b1 once decision 4 is settled (see
+ * docs/sources/ceremonial-attire.md). MMEA and Treasury letters on b1 are
+ * agency correspondence and stay out of this public repository.
+ */
+export const CEREMONIAL_ATTIRE_GUIDELINES: GuidelineSeed[] = [
+  {
+    title: 'Pekeliling Perkhidmatan Sumber Manusia: Kemudahan Pakaian Dalam Perkhidmatan Awam, Versi 1.0 (2022)',
+    circularRef: 'MyPPSM Kemudahan Pakaian v1.0 (2022), Ceraian SR.1.2.2',
+    url: '/guidelines/myppsm-kemudahan-pakaian-v1-2022.pdf',
+  },
+]
+
 /** Seeds guidelines for a service once (only if it has none). Safe to run twice. */
 export async function seedGuidelinesFor(db: Db, serviceCode: string, rows: GuidelineSeed[]): Promise<void> {
   const [svc] = await db.select({ id: schema.services.id }).from(schema.services).where(eq(schema.services.code, serviceCode))
