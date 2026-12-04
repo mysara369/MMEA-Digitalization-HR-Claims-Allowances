@@ -23,7 +23,7 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 | G11 | Circular changes apply the same day (JPA 6 Aug 2026) | Rules live in DB config, versioned, never edited | §5, §3 rules admin | Service rules admin | 4, 12 | New version published, old apps keep pinned / mandatory control can't be removed |
 | G12 | KPI: accessibility by RC, location type and device | Survey runs with UAT, outside the system (§9 item 11) | §5 `channel`, `location_type` | Dashboard pilot evidence panel: **GAP, not in mockup** | 11 | Panel shows phone vs desktop by location type / totals only |
 | G13 | KPI: paper avoided | Pages uploaded is an estimate | §5 `page_count` | Dashboard pilot evidence panel: **GAP, not in mockup** | 6, 11 | Page count summed / no file contents read by reports |
-| G14 | No new silo: HRMIS is the System of Record | Read-only reference; never write outside | §2.1, §2.2, §2.5 | New application (details read-only); Users admin (people read-only) | 2 | Adapter returns synthetic officer / no write path exists |
+| G14 | No new silo: HRMIS is the System of Record | Read-only reference; never write outside | §2.1, §2.2, §2.5 | New application (details read-only); Users admin (people read-only) | 2 | `tests/ticket-02-personnel-adapter.test.ts` (`getByServiceNo` over HTTP → `personnel_ref` with `source`, `synced_at` / unknown service number not found; mock refuses write methods with 405; adapter has no write method and sends only GET; no file but the refresh writes `personnel_ref`; no dependant column in any table) |
 | G15 | A documented API for every core resource | API first; same domain services | §2.4, §4 | none (API) | 14 | Done-means via API / undocumented route fails contract test |
 | G16 | Outcomes handed over, never sent | Outbound designed, not wired (BRIEF Out: live integration) | §2.3, §3 Handover exports, §4 `/outbox` | Handover exports: **GAP, no mockup** (§9 item 12) | 9, 13 | Export pack has HRMIS field names / no outbound call |
 | G17 | (b2) and (b1) by configuration, not new code | Eligibility for (b1) open (decision 4) | §6 | Services and guidelines | 15 | b2 submit → Paid with no `src/server` change / above cap refused |
@@ -41,8 +41,8 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 | Audit events are never edited or deleted | §5 no grant + trigger | 1 | `tests/ticket-01-schema-guards.test.ts` (UPDATE, DELETE, TRUNCATE refused; app role has no grant) |
 | An application never skips a step | §6 transitions from pinned `route_steps` | 4, 8 | Approve while Under verification refused |
 | Whole sen; approved ≤ entitlement | §5 check constraints + cap trigger | 1, 8 | DB: `tests/ticket-01-schema-guards.test.ts`; server: ticket 8 |
-| Never writes to HRMIS or any external system | §2.2, §2.3 | 2, 13 | No write method; no outbound call |
-| Synthetic data only, every environment | §8 | 0, 1, 2 | `personnel_ref_synthetic_only` constraint; `tests/ticket-01-schema-guards.test.ts` |
+| Never writes to HRMIS or any external system | §2.2, §2.3 | 2, 13 | Ticket 2: `tests/ticket-02-personnel-adapter.test.ts` (no write method, GET only, mock 405); ticket 13: no outbound call |
+| Synthetic data only, every environment | §8 | 0, 1, 2 | `personnel_ref_synthetic_only` constraint; `tests/ticket-01-schema-guards.test.ts`; `tests/ticket-02-personnel-adapter.test.ts` (every mock officer and dependant is `SYN-`) |
 | Applicants see only their own applications | §4 owner check | 6, 10 | Applicant B gets "not found" |
 | Medical documents only to roles that need them | §4 signed link after role and sensitivity check | 6, 9 | Finance refused a medical report link |
 | Dashboards show totals, never named medical detail | §3 Dashboard | 11 | Report responses contain no names or medical fields |

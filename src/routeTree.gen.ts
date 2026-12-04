@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as MockHrmisV1SplatRouteImport } from './routes/mock-hrmis/v1/$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MockHrmisV1SplatRoute = MockHrmisV1SplatRouteImport.update({
+  id: '/mock-hrmis/v1/$',
+  path: '/mock-hrmis/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/api/health': typeof ApiHealthRoute
+  '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/api/health': typeof ApiHealthRoute
+  '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/api/health': typeof ApiHealthRoute
+  '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/health' | '/api/health'
+  fullPaths: '/' | '/health' | '/api/health' | '/mock-hrmis/v1/$'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/health' | '/api/health'
-  id: '__root__' | '/' | '/health' | '/api/health'
+  to: '/' | '/health' | '/api/health' | '/mock-hrmis/v1/$'
+  id: '__root__' | '/' | '/health' | '/api/health' | '/mock-hrmis/v1/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HealthRoute: typeof HealthRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  MockHrmisV1SplatRoute: typeof MockHrmisV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mock-hrmis/v1/$': {
+      id: '/mock-hrmis/v1/$'
+      path: '/mock-hrmis/v1/$'
+      fullPath: '/mock-hrmis/v1/$'
+      preLoaderRoute: typeof MockHrmisV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HealthRoute: HealthRoute,
   ApiHealthRoute: ApiHealthRoute,
+  MockHrmisV1SplatRoute: MockHrmisV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
