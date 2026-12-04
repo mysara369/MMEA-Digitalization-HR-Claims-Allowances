@@ -40,7 +40,7 @@ Out (not in version 1), with the reason:
 - As a Finance officer, I can see approved claims and mark them paid, so that the applicant's timeline is complete.
 - As HR management, I can see volume, TAT per stage and amounts by service and responsibility centre, so that I can find bottlenecks and plan the budget.
 - As an auditor, I can see every action on an application (who, role, when, what), so that each decision can be traced.
-- As a system admin, I can change a service's checklist, approver chain or rules without a code release, so that circular changes (such as JPA's 6 Aug 2026 letter) apply the same day.
+- As a system admin, I can change a service's checklist, approver chain or rules without a code release, so that circular changes (such as JPA's 6 Aug 2024 letter) apply the same day.
 
 ## Data, money and people
 We store: applications, uploaded documents, service rules (checklists, approver chains, eligibility), workflow steps, audit events, notifications, and a read-only personnel reference copied from the (mock) HRMIS.
