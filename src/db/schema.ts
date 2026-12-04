@@ -157,6 +157,12 @@ export interface ChecklistItem {
   key: string
   label: string
   required: boolean
+  /**
+   * Optional condition on a required item: it is needed only when the form
+   * field `field` equals `equals` (e.g. Form K only for a private facility).
+   * Absent means "always", when `required` is true.
+   */
+  requiredWhen?: { field: string; equals: string }
   sensitivity: 'normal' | 'medical'
   controlTag: 'mandatory_control' | 'configurable_control' | 'inherited_practice' | 'digital_redesign_opportunity'
 }
@@ -184,9 +190,26 @@ export const serviceRuleVersions = pgTable(
     documentAccess: jsonb('document_access').$type<Record<string, string[]>>().notNull().default({}),
     returnReasonCodes: jsonb('return_reason_codes').$type<ReasonCode[]>().notNull().default([]),
     effectiveFrom: date('effective_from').notNull(),
+    /**
+     * Separation of duties (decision 15, proposed): the approver may not be the
+     * user who verified the same application. Versioned so HR and audit can
+     * change it without a code release (ticket 4).
+     */
+    separateVerifierApprover: boolean('separate_verifier_approver').notNull().default(true),
+    /** Why this version exists. For v1 it also names the placeholder values. */
+    changeReason: text('change_reason'),
+    /**
+     * Null while a draft. Once set, the version and its route steps are frozen:
+     * a trigger refuses every UPDATE and DELETE (see `*_rule_guards.sql`).
+     */
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    /** Null for the synthetic seed; the admin who published, from ticket 12. */
+    publishedBy: uuid('published_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check('service_rule_versions_published_has_reason', sql`${t.publishedAt} IS NULL OR coalesce(length(btrim(${t.changeReason})), 0) > 0`),
+    index('service_rule_versions_in_force_idx').on(t.serviceId, t.effectiveFrom),
     unique('service_rule_versions_service_version').on(t.serviceId, t.version),
     check('service_rule_versions_version_positive', sql`${t.version} > 0`),
     check('service_rule_versions_cap_non_negative', sql`${t.entitlementCapSen} IS NULL OR ${t.entitlementCapSen} >= 0`),
