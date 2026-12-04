@@ -81,7 +81,8 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 
 **Still open (need a decision or later work)**
 - Decision 15: separation of duties between verifier and approver. Confirm with HR and audit. Until then it is the versioned setting `separate_verifier_approver`, on in version 1 (ticket 4).
-- Medical claim cap: RM 3,000.00 in rule version 1 is a placeholder (ARCHITECTURE §9 item 15). Confirm with HR and Finance.
+- Medical claim limits: no single cap (MyPPSM SR.2.1.1); per-item limits stay with the verifier for now (ARCHITECTURE §9 item 15).
+- Overseas treatment (Borang 3/09) is seeded as its own pre-approval service ending at the hand-over to JPA (ARCHITECTURE §9 item 17). The services page (ticket 5) lists it; the hand-over record is ticket 13.
 - Rule publishes in the audit trail: ticket 11 must list them from `service_rule_versions` (ARCHITECTURE §9 item 16).
 - Decision 16: return reason codes. Confirm with RC HR verifiers.
 - Decision 17: capstone framing of "5 HR services" now that three are built and one is designed on paper.

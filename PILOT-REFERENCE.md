@@ -28,7 +28,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 
 | Service | Governing rules | Forms | Approver | Status |
 |---|---|---|---|---|
-| (a) Medical expenses (PK-2024/20) | MyPPSM, Kemudahan Perubatan | Lampiran SR.2.1.1(J), (K), (L); SR.2.3.1 | KP | Build first |
+| (a) Medical expenses (PK-2024/20) | MyPPSM Kemudahan Perubatan v1.0 (2022), SR.2.1.1; Perintah Am Bab F 1974 | Borang 1/09 (J) and 2/09 (K, emergency at a private facility); 3/09 (L, overseas, a pre-approval decided by JPA's Jemaah Pegawai, seeded as its own service). SR.2.3.1 is a hospital guarantee letter, not a claim form | KP (1/09, 2/09); KP supports, JPA decides (3/09) | Build first. Internal process and checklist obtained 4 Dec 2026 (kept out of the repo) |
 | (b2) Warm clothing (PK-2024/19) | Treasury circular WP 1.4 | BSM-CP-BO-2026/19 | KP | Build second |
 | (b1) Ceremonial attire (PK-2024/18) | MyPPSM SR.1.2.2; MOF letter 18 Jun 2007; AKP 8/2020; APMM Bekalan circulars 2015, 2023; **JPA letter 6 Aug 2026** | BSM-CP-BO-2026/18 | PSM | Rules recently changed; keep eligibility fully configurable |
 | (b3) Coat | No masterlist row | none | none | Out until a source is found |
@@ -44,7 +44,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2026.
 5. Confirm what KP, KJ, PSM and PPSM stand for in APMM.
 6. Agree a target TAT per service with HR and Finance.
-7. Obtain the BSM-CP-PK process documents and SS checklists.
+7. Obtain the BSM-CP-PK process documents and SS checklists. **Done for (a), 4 Dec 2026** (BSM-CP-PK-2026/20, BSM-CP-SS-2026/33); still needed for (b2) and (b1).
 
 **Technical**
 8. Hosting for the pilot and after handover. The book's default is Vercel plus Neon (commercial cloud). That is reasonable for a synthetic-data pilot, but production with real data needs MMEA ICT's decision (on-premise or a government cloud) and its security approval. The stack uses standard PostgreSQL, so it can move.
