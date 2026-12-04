@@ -57,7 +57,7 @@ const checklistItem = z
     key,
     label: z.string().trim().min(1).max(200),
     required: z.boolean(),
-    requiredWhen: z.strictObject({ field: key, equals: z.string().trim().min(1).max(60) }).optional(),
+    requiredWhen: z.strictObject({ field: key, in: z.array(z.string().regex(/^[a-z0-9][a-z0-9_]{0,39}$/)).min(1).max(10) }).optional(),
     sensitivity: z.enum(schema.documentSensitivity.enumValues),
     controlTag,
   })
@@ -180,7 +180,10 @@ function removedMandatoryControls(prev: schema.ChecklistItem[], next: schema.Che
       // Adding a condition to an unconditional control makes it optional in some cases.
       if (!p.requiredWhen) return !!n.requiredWhen
       if (!n.requiredWhen) return false // now always required: stricter, fine
-      return n.requiredWhen.field !== p.requiredWhen.field || n.requiredWhen.equals !== p.requiredWhen.equals
+      // Same field, and still required in every case it was required before.
+      const before = p.requiredWhen.in
+      const after = n.requiredWhen.in
+      return n.requiredWhen.field !== p.requiredWhen.field || before.some((v) => !after.includes(v))
     })
     .map((p) => p.key)
 }
