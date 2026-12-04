@@ -20,9 +20,11 @@ import { seed } from '~/db/seed'
 import { MEDICAL_RULES_V1 } from '~/db/seed-rules'
 import { getRuleVersion, getRuleVersionInForce, malaysiaDate, publishRuleVersion, RuleError, toEngineRule, type RuleVersionInput } from '~/server/rules'
 import { decideTransition, type ActionRequest, type EngineApplication, type EngineRule, type PriorEvent, type Transition } from '~/server/workflow'
+import { dropTestDatabase } from './helpers/drop-test-database'
 
 const APPLICANT = 'user-applicant'
 const VERIFIER = 'user-verifier'
+const RECOMMENDER = 'user-hq-hr'
 const APPROVER = 'user-approver'
 const FINANCE = 'user-finance'
 
@@ -48,22 +50,25 @@ function refusal(t: Transition) {
 
 describe('ticket 4: workflow engine core (pure)', () => {
   describe('main path: the medical route, from the pinned version', () => {
-    it('runs Draft → Submitted → Pending approval → Sent to Finance → Completed (Paid)', () => {
+    it('runs Draft → Submitted → Under verification (CP) → Pending approval → Sent to Finance → Completed (Paid)', () => {
       const s1 = decide(MEDICAL, at('draft', null), { action: 'submit', actorUserId: APPLICANT, actorRole: 'applicant' })
       expect(s1).toEqual({ ok: true, fromStatus: 'draft', toStatus: 'submitted', toStep: 1 })
       const s2 = decide(MEDICAL, at('submitted', 1), { action: 'verify', actorUserId: VERIFIER, actorRole: 'verifier' })
-      expect(s2).toEqual({ ok: true, fromStatus: 'submitted', toStatus: 'pending_approval', toStep: 2 })
-      const s3 = decide(MEDICAL, at('pending_approval', 2), { action: 'approve', actorUserId: APPROVER, actorRole: 'approver' }, [
+      expect(s2).toEqual({ ok: true, fromStatus: 'submitted', toStatus: 'under_verification', toStep: 2 })
+      const s2b = decide(MEDICAL, at('under_verification', 2), { action: 'verify', actorUserId: RECOMMENDER, actorRole: 'verifier' })
+      expect(s2b).toEqual({ ok: true, fromStatus: 'under_verification', toStatus: 'pending_approval', toStep: 3 })
+      const s3 = decide(MEDICAL, at('pending_approval', 3), { action: 'approve', actorUserId: APPROVER, actorRole: 'approver' }, [
         { action: 'submit', actorUserId: APPLICANT },
         { action: 'verify', actorUserId: VERIFIER },
+        { action: 'verify', actorUserId: RECOMMENDER },
       ])
-      expect(s3).toEqual({ ok: true, fromStatus: 'pending_approval', toStatus: 'sent_to_finance', toStep: 3 })
-      const s4 = decide(MEDICAL, at('sent_to_finance', 3), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' })
+      expect(s3).toEqual({ ok: true, fromStatus: 'pending_approval', toStatus: 'sent_to_finance', toStep: 4 })
+      const s4 = decide(MEDICAL, at('sent_to_finance', 4), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' })
       expect(s4).toEqual({ ok: true, fromStatus: 'sent_to_finance', toStatus: 'completed', toStep: null })
     })
 
     it('returns to the applicant with a reason, and a resubmit starts again at step 1', () => {
-      const r = decide(MEDICAL, at('pending_approval', 2), {
+      const r = decide(MEDICAL, at('pending_approval', 3), {
         action: 'return',
         actorUserId: APPROVER,
         actorRole: 'approver',
@@ -78,8 +83,8 @@ describe('ticket 4: workflow engine core (pure)', () => {
     it('allows the same person to verify and approve only when the version switches separation of duties off', () => {
       const req = { action: 'approve' as const, actorUserId: APPROVER, actorRole: 'approver' as const }
       const history = [{ action: 'verify' as const, actorUserId: APPROVER }]
-      expect(refusal(decide(MEDICAL, at('pending_approval', 2), req, history))).toBe('separation_of_duties')
-      expect(refusal(decide({ ...MEDICAL, separateVerifierApprover: false }, at('pending_approval', 2), req, history))).toBe('accepted')
+      expect(refusal(decide(MEDICAL, at('pending_approval', 3), req, history))).toBe('separation_of_duties')
+      expect(refusal(decide({ ...MEDICAL, separateVerifierApprover: false }, at('pending_approval', 3), req, history))).toBe('accepted')
     })
   })
 
@@ -96,7 +101,7 @@ describe('ticket 4: workflow engine core (pure)', () => {
     })
 
     it('refuses mark_paid before approval, and reject at the verifier step (not in v1 route)', () => {
-      expect(refusal(decide(MEDICAL, at('pending_approval', 2), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' }))).toBe('not_in_route')
+      expect(refusal(decide(MEDICAL, at('pending_approval', 3), { action: 'mark_paid', actorUserId: FINANCE, actorRole: 'finance' }))).toBe('not_in_route')
       expect(
         refusal(decide(MEDICAL, at('submitted', 1), { action: 'reject', actorUserId: VERIFIER, actorRole: 'verifier', reasonCode: 'OTHER', comment: 'x' })),
       ).toBe('not_in_route')
@@ -158,9 +163,9 @@ suite('ticket 4: versioned service rules (database)', () => {
 
   const v2Input: RuleVersionInput = {
     ...MEDICAL_RULES_V1,
-    entitlementCapSen: 350_000,
+    entitlementCapSen: 200_000,
     effectiveFrom: '2027-01-01',
-    changeReason: 'Synthetic test: cap raised to RM 3,500.00 from 1 Jan 2027',
+    changeReason: 'Synthetic test: a cap of RM 2,000.00 from 1 Jan 2027',
   }
 
   beforeAll(async () => {
@@ -187,29 +192,59 @@ suite('ticket 4: versioned service rules (database)', () => {
   afterAll(async () => {
     await pool?.end()
     if (admin) {
-      await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+      await dropTestDatabase(admin, dbName)
       await admin.end()
     }
   })
 
   describe('main path: seeded, resolved by date, pinned', () => {
-    it('seeds service (a) PK-2024/20 with published rule version 1', async () => {
+    it('seeds service (a), Borang 1/09 and 2/09, with published rule version 1 from MyPPSM SR.2.1.1', async () => {
       const v1 = await getRuleVersion(db, v1Id)
-      expect(v1).toMatchObject({ version: 1, effectiveFrom: '2026-01-01', entitlementCapSen: 300_000, separateVerifierApprover: true, publishedBy: null })
+      // No single cap: limits depend on the item (SR.2.1.1 guides).
+      expect(v1).toMatchObject({ version: 1, effectiveFrom: '2022-01-01', entitlementCapSen: null, separateVerifierApprover: true, publishedBy: null })
       expect(v1!.publishedAt).toBeInstanceOf(Date)
-      expect(v1!.circularRef).toContain('PK-2024/20')
+      expect(v1!.circularRef).toContain('SR.2.1.1')
       expect(v1!.changeReason).toMatch(/placeholder/i)
+      // PTJ checks → CP recommends → KP approves → Finance pays.
       expect(v1!.steps.map((s) => [s.stepOrder, s.role, s.allowedActions])).toEqual([
         [1, 'verifier', ['verify', 'return']],
-        [2, 'approver', ['approve', 'return', 'reject']],
-        [3, 'finance', ['mark_paid']],
+        [2, 'verifier', ['verify', 'return']],
+        [3, 'approver', ['approve', 'return', 'reject']],
+        [4, 'finance', ['mark_paid']],
       ])
-      // Every checklist item carries a control tag; Form K only for a private facility.
+      // Every checklist item carries a control tag; documents follow the form chosen.
       expect(v1!.checklist.every((i) => i.controlTag)).toBe(true)
-      expect(v1!.checklist.find((i) => i.key === 'form_k')!.requiredWhen).toEqual({ field: 'facility_type', equals: 'private' })
+      const when = (key: string) => v1!.checklist.find((i) => i.key === key)!.requiredWhen
+      expect(when('doctor_confirmation')).toEqual({ field: 'claim_form', in: ['1_09'] })
+      expect(when('clinical_report')).toEqual({ field: 'claim_form', in: ['2_09'] })
+      expect(when('police_report')).toEqual({ field: 'police_case', in: ['yes'] })
+      expect(when('financial_documents')).toBeUndefined()
+      // No 3/09 item: overseas treatment is its own service.
+      expect(v1!.checklist.map((i) => i.key)).not.toContain('form_3_09')
       // Finance may not open medical documents.
       expect(v1!.documentAccess.medical).toEqual(['verifier', 'approver'])
       expect(v1!.returnReasonCodes.length).toBeGreaterThan(0)
+      // The services page can show who may claim without a migration.
+      const [svc] = await db.select().from(schema.services).where(eq(schema.services.code, 'a'))
+      expect(svc!.description).toMatch(/under 18/)
+    })
+
+    it('seeds overseas treatment (Borang 3/09) as a pre-approval that ends with the hand-over to JPA', async () => {
+      const v = await getRuleVersionInForce(db, 'a-overseas', '2026-12-04')
+      expect(v).toMatchObject({ version: 1, entitlementCapSen: null })
+      expect(v!.steps.map((s) => [s.role, s.allowedActions])).toEqual([
+        ['verifier', ['verify', 'return']],
+        ['verifier', ['verify', 'return']],
+        ['approver', ['hand_over', 'return', 'reject']],
+      ])
+      expect(v!.checklist.filter((i) => i.required && !i.requiredWhen).map((i) => i.key)).toEqual(
+        expect.arrayContaining(['form_3_09', 'medical_board_report', 'dg_health_letter', 'doctor_confirmation', 'financial_documents']),
+      )
+      // Overseas treatment is not available for parents, so no parent proof is asked for.
+      expect(JSON.stringify(v!.checklist)).not.toMatch(/parent/)
+      // KP's support is the end of MMEA's part: the engine completes on hand_over.
+      const t = decideTransition(toEngineRule(v!), at('pending_approval', 3), { action: 'hand_over', actorUserId: APPROVER, actorRole: 'approver' }, [])
+      expect(t).toEqual({ ok: true, fromStatus: 'pending_approval', toStatus: 'completed', toStep: null })
     })
 
     it('can run the seed twice without a second version', async () => {
@@ -218,39 +253,43 @@ suite('ticket 4: versioned service rules (database)', () => {
     })
 
     it('resolves the version in force by date, and keeps a pinned application on version 1 after version 2 is published', async () => {
-      expect(await getRuleVersionInForce(db, 'a', '2025-12-31')).toBeNull()
+      expect(await getRuleVersionInForce(db, 'a', '2021-12-31')).toBeNull()
       expect((await getRuleVersionInForce(db, 'a', '2026-06-01'))!.version).toBe(1)
 
       const [app] = await db
         .insert(schema.applications)
-        .values({ applicantUserId: applicantId, rcId, serviceId, status: 'submitted', currentStep: 1, ruleVersionId: v1Id, claimedSen: 320_000 })
+        .values({ applicantUserId: applicantId, rcId, serviceId, status: 'submitted', currentStep: 1, ruleVersionId: v1Id, claimedSen: 250_000 })
         .returning()
 
       const v2 = await publishRuleVersion(db, 'a', v2Input, { publishedBy: adminUserId })
-      expect(v2).toMatchObject({ version: 2, effectiveFrom: '2027-01-01', entitlementCapSen: 350_000, publishedBy: adminUserId })
+      expect(v2).toMatchObject({ version: 2, effectiveFrom: '2027-01-01', entitlementCapSen: 200_000, publishedBy: adminUserId })
 
       // Version 2 is in force only from its effective date.
       expect((await getRuleVersionInForce(db, 'a', '2026-12-31'))!.version).toBe(1)
       expect((await getRuleVersionInForce(db, 'a', '2027-01-01'))!.version).toBe(2)
 
-      // The pinned application keeps version 1 and its cap.
+      // The pinned application keeps version 1 and its rules.
       const [after] = await db.select().from(schema.applications).where(eq(schema.applications.id, app!.id))
       expect(after!.ruleVersionId).toBe(v1Id)
       const pinned = await getRuleVersion(db, after!.ruleVersionId!)
-      expect(pinned).toMatchObject({ version: 1, entitlementCapSen: 300_000 })
-      // ...so approving above version 1's cap is still refused, though version 2 would allow it.
-      const err = await failure(() => db.update(schema.applications).set({ approvedSen: 310_000 }).where(eq(schema.applications.id, app!.id)))
-      expect(err.message).toMatch(/exceeds the entitlement cap \(300000\)/)
+      expect(pinned).toMatchObject({ version: 1, entitlementCapSen: null })
+      // ...so version 2's new RM 2,000 cap does not apply to it: RM 2,500 can still be approved.
+      await db.update(schema.applications).set({ approvedSen: 250_000 }).where(eq(schema.applications.id, app!.id))
+      // An application pinned to version 2 is held to the new cap.
+      const err = await failure(() =>
+        db.insert(schema.applications).values({ applicantUserId: applicantId, rcId, serviceId, status: 'approved', ruleVersionId: v2.id, claimedSen: 250_000, approvedSen: 250_000 }),
+      )
+      expect(err.message).toMatch(/exceeds the entitlement cap \(200000\)/)
 
       // Version 1 itself is unchanged.
       const v1 = await getRuleVersion(db, v1Id)
-      expect(v1).toMatchObject({ version: 1, entitlementCapSen: 300_000 })
+      expect(v1).toMatchObject({ version: 1, entitlementCapSen: null })
     })
 
     it('drives the engine from the pinned version read back from the database', async () => {
       const rule = toEngineRule((await getRuleVersion(db, v1Id))!)
       const t = decide(rule, at('submitted', 1), { action: 'verify', actorUserId: VERIFIER, actorRole: 'verifier' })
-      expect(t).toEqual({ ok: true, fromStatus: 'submitted', toStatus: 'pending_approval', toStep: 2 })
+      expect(t).toEqual({ ok: true, fromStatus: 'submitted', toStatus: 'under_verification', toStep: 2 })
     })
 
     it('gives concurrent publishes distinct version numbers', async () => {
@@ -271,7 +310,7 @@ suite('ticket 4: versioned service rules (database)', () => {
     it('refuses UPDATE of a published version, even for the table owner', async () => {
       const err = await failure(() => db.update(schema.serviceRuleVersions).set({ entitlementCapSen: 999_999 }).where(eq(schema.serviceRuleVersions.id, v1Id)))
       expect(err.message).toMatch(/published and read-only: UPDATE/)
-      expect((await getRuleVersion(db, v1Id))!.entitlementCapSen).toBe(300_000)
+      expect((await getRuleVersion(db, v1Id))!.entitlementCapSen).toBeNull()
     })
 
     it('refuses UPDATE of a published version for the app role too', async () => {
@@ -298,7 +337,7 @@ suite('ticket 4: versioned service rules (database)', () => {
       expect(upd.message).toMatch(/read-only: UPDATE/)
       const del = await failure(() => db.delete(schema.routeSteps).where(eq(schema.routeSteps.ruleVersionId, v1Id)))
       expect(del.message).toMatch(/read-only: DELETE/)
-      expect((await getRuleVersion(db, v1Id))!.steps).toHaveLength(3)
+      expect((await getRuleVersion(db, v1Id))!.steps).toHaveLength(4)
     })
 
     it('refuses inserting a version already published, publishing one with no or gapped steps, and pinning a draft', async () => {
@@ -351,21 +390,27 @@ suite('ticket 4: versioned service rules (database)', () => {
     })
 
     it('refuses a new version that removes or weakens a mandatory control', async () => {
-      const dropReceipt = { ...v2Input, effectiveFrom: '2027-06-01', checklist: MEDICAL_RULES_V1.checklist.filter((i) => i.key !== 'receipt') }
-      const e1 = await failure(() => publishRuleVersion(db, 'a', dropReceipt, { publishedBy: adminUserId }))
+      const base = { ...v2Input, effectiveFrom: '2027-06-01' }
+      const v1List = MEDICAL_RULES_V1.checklist
+      const dropFinancial = { ...base, checklist: v1List.filter((i) => i.key !== 'financial_documents') }
+      const e1 = await failure(() => publishRuleVersion(db, 'a', dropFinancial, { publishedBy: adminUserId }))
       expect(e1).toMatchObject({ code: 'mandatory_control_removed' })
-      expect(e1.message).toContain('receipt')
+      expect(e1.message).toContain('financial_documents')
 
-      const optionalFormJ = { ...dropReceipt, checklist: MEDICAL_RULES_V1.checklist.map((i) => (i.key === 'form_j' ? { ...i, required: false } : i)) }
-      expect(await failure(() => publishRuleVersion(db, 'a', optionalFormJ, { publishedBy: adminUserId }))).toMatchObject({ code: 'mandatory_control_removed' })
+      const optionalForm = { ...base, checklist: v1List.map((i) => (i.key === 'form_1_09' ? { key: i.key, label: i.label, sensitivity: i.sensitivity, controlTag: i.controlTag, required: false } : i)) }
+      expect(await failure(() => publishRuleVersion(db, 'a', optionalForm, { publishedBy: adminUserId }))).toMatchObject({ code: 'mandatory_control_removed' })
 
-      const retaggedFormK = { ...dropReceipt, checklist: MEDICAL_RULES_V1.checklist.map((i) => (i.key === 'form_k' ? { ...i, controlTag: 'configurable_control' as const } : i)) }
-      expect(await failure(() => publishRuleVersion(db, 'a', retaggedFormK, { publishedBy: adminUserId }))).toMatchObject({ code: 'mandatory_control_removed' })
+      const retagged = { ...base, checklist: v1List.map((i) => (i.key === 'form_2_09' ? { ...i, controlTag: 'configurable_control' as const } : i)) }
+      expect(await failure(() => publishRuleVersion(db, 'a', retagged, { publishedBy: adminUserId }))).toMatchObject({ code: 'mandatory_control_removed' })
 
-      // A configurable control may be dropped.
-      const noReport = { ...dropReceipt, checklist: MEDICAL_RULES_V1.checklist.filter((i) => i.key !== 'medical_report'), documentAccess: { normal: ['verifier' as const] } }
-      const ok = await publishRuleVersion(db, 'a', noReport, { publishedBy: adminUserId })
-      expect(ok.checklist.map((i) => i.key)).not.toContain('medical_report')
+      // Narrowing a condition is weakening too: the clinical report must stay required for every case it covered.
+      const narrowed = { ...base, checklist: v1List.map((i) => (i.key === 'clinical_report' ? { ...i, requiredWhen: { field: 'claim_form', in: ['9_99'] } } : i)) }
+      expect(await failure(() => publishRuleVersion(db, 'a', narrowed, { publishedBy: adminUserId }))).toMatchObject({ code: 'mandatory_control_removed' })
+
+      // An inherited practice may be dropped (here, the marriage certificate HRMIS already evidences).
+      const noMarriageCert = { ...base, checklist: v1List.filter((i) => i.key !== 'marriage_cert') }
+      const ok = await publishRuleVersion(db, 'a', noMarriageCert, { publishedBy: adminUserId })
+      expect(ok.checklist.map((i) => i.key)).not.toContain('marriage_cert')
     })
 
     it('refuses a version that takes effect before the latest one, and invalid rules', async () => {

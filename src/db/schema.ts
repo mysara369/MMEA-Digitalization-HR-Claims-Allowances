@@ -159,10 +159,10 @@ export interface ChecklistItem {
   required: boolean
   /**
    * Optional condition on a required item: it is needed only when the form
-   * field `field` equals `equals` (e.g. Form K only for a private facility).
-   * Absent means "always", when `required` is true.
+   * field `field` has one of the values in `in` (e.g. the clinical report only
+   * when `claim_form` is `2_09`). Absent means "always", when `required` is true.
    */
-  requiredWhen?: { field: string; equals: string }
+  requiredWhen?: { field: string; in: string[] }
   sensitivity: 'normal' | 'medical'
   controlTag: 'mandatory_control' | 'configurable_control' | 'inherited_practice' | 'digital_redesign_opportunity'
 }

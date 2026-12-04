@@ -17,7 +17,7 @@ In (version 1):
 - Status timeline and notifications for the applicant and the next actor
 - Append-only audit trail; dashboard (volume, TAT per stage, returns, amounts)
 - A documented API for every core resource; a mock HRMIS API serving synthetic personnel
-- Services, in build order: (a) medical expenses claim, (b2) warm clothing allowance, (b1) ceremonial attire. (d) resignation is designed on paper first, agency side only (checklist and handover). (c) sick leave and (e) pension are deferred (PILOT-REFERENCE §4, decisions 1, 2)
+- Services, in build order: (a) medical expenses claim (Borang 1/09 and 2/09), with overseas treatment (Borang 3/09) as a pre-approval MMEA supports and hands over to JPA, (b2) warm clothing allowance, (b1) ceremonial attire. (d) resignation is designed on paper first, agency side only (checklist and handover). (c) sick leave and (e) pension are deferred (PILOT-REFERENCE §4, decisions 1, 2)
 
 Out (not in version 1), with the reason:
 - Live HRMIS, iGFMAS or other central-system integration, because it needs JPA, JANM and MMEA ICT approval; revisit with pilot evidence and an agreement in place. Build the interface only, against the mock.
