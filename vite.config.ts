@@ -13,7 +13,7 @@ export default defineConfig({
       // The browser gets pages only: no database, adapters or domain services (ARCHITECTURE §1).
       importProtection: {
         client: {
-          files: ['**/src/server/**', '**/src/db/**', '**/src/adapters/**'],
+          files: ['**/src/server/**', '**/src/db/**', '**/src/adapters/**', '**/src/mock-hrmis/**'],
           specifiers: [/^drizzle-orm(\/.*)?$/, /^@neondatabase\/serverless(\/.*)?$/],
         },
       },
