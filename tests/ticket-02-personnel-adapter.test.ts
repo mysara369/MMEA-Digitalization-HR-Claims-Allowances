@@ -21,6 +21,7 @@ import { mockHrmisConfig } from '~/mock-hrmis/config'
 import { MOCK_HEADCOUNT, mockHrmisData } from '~/mock-hrmis/dataset'
 import { handleMockHrmisRequest, type MockHrmisConfig } from '~/mock-hrmis/handler'
 import { refreshPersonnelRef } from '~/server/personnel-sync'
+import { dropTestDatabase } from './helpers/drop-test-database'
 
 const KEY = 'synthetic-test-key-0123456789abcdef0123'
 
@@ -242,7 +243,7 @@ dbSuite('ticket 2: personnel_ref refresh (real Postgres)', () => {
   afterAll(async () => {
     await close(server)
     await pool?.end()
-    await admin?.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`)
+    if (admin) await dropTestDatabase(admin, dbName)
     await admin?.end()
   })
 
