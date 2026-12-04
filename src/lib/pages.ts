@@ -26,6 +26,8 @@ export const PAGE_ROLES = {
   '/dashboard': ['management'],
   '/audit': ['auditor'],
   '/admin': ['admin'],
+  /** Services and guidelines (ticket 5): every signed-in role. */
+  '/services': ROLES,
 } as const satisfies Record<string, readonly Role[]>
 
 export type GuardedPage = keyof typeof PAGE_ROLES
