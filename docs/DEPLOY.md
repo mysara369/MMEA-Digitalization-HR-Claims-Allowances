@@ -27,3 +27,18 @@ There is no MMEA production environment in version 1 (ARCHITECTURE §8).
 - Server-only env vars only. Anything prefixed `VITE_` is shipped to every browser; `npm run check:secrets` fails the build if one looks like a secret (CI and Vercel builds both run it).
 - Never `drizzle-kit push`. Generate migration files (`npm run db:generate`), rehearse on a Neon branch, back up before a pilot migration (from ticket 1).
 - The deploy token and Neon credentials stay with Aisya.
+
+## Database migrations and seed (ticket 1)
+
+| Command | Does |
+|---|---|
+| `npm run db:generate` | Writes a new migration file in `src/db/migrations` from `src/db/schema.ts`. Commit it. |
+| `npm run db:migrate` | Applies pending migration files to `DATABASE_URL`. Development branch only for agents. |
+| `npm run db:seed` | Loads the synthetic seed (34 placeholder RCs, one `SYN-` test user per role). Safe to run twice. |
+| `npm run test:db` | Runs the guard tests on a throwaway database created from `TEST_DATABASE_URL` (local Postgres or a Neon dev branch). CI runs them on every PR. |
+
+Never `drizzle-kit push`. CI runs `drizzle-kit check` and fails if the schema and the migration files disagree.
+
+**Pilot migration routine (Aisya):** 1) export a backup of Neon `main` (or create a Neon branch from it as a restore point); 2) create a Neon branch from `main` and run `npm run db:migrate` against it; 3) smoke-test the preview; 4) run the same command against `main`. Migrations are additive, so rollback is "restore the branch", never a hand-edited down-migration.
+
+**App role (one-time, after the first migration).** Migration `0001_guards.sql` creates a NOLOGIN role `eharmony_app` with SELECT and INSERT only on `workflow_events`. In the Neon console, create a login role for the app (for example `eharmony_web`), then run `GRANT eharmony_app TO eharmony_web;` and use that role's connection string as the app's `DATABASE_URL`. Keep the owner role (which runs migrations) out of the app. The append-only trigger protects the audit trail either way, but the app should not run as the table owner.

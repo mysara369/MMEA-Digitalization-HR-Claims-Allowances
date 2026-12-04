@@ -104,9 +104,13 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 | `rate_limit_bucket` | Counters for sign-in, upload, API | Book 4.4 |
 
 **Database-level guards** (not just app code):
-- The app's database role has no `UPDATE` or `DELETE` on `workflow_events`, and a trigger rejects both.
+- The app's database role (`eharmony_app`, a NOLOGIN group role the app's login role belongs to) has no `UPDATE`, `DELETE` or `TRUNCATE` on `workflow_events`, and a trigger rejects all three for every role, the table owner included. An application with audit events can't be deleted (foreign key).
 - Each status change and its `workflow_events` row are written in **one transaction**, with a row lock on the application, so two approvers can't act at once (book 3.5).
 - Check constraints: amounts ≥ 0 and `approved_sen` ≤ `claimed_sen`. The cap from the pinned rule version lives in another table, so a plain check constraint can't see it: a trigger enforces `approved_sen` ≤ the entitlement where the rule has a cap, and the action transaction repeats the check.
+- Once pinned at submit, an application's rule version never changes, and it must belong to the application's own service (trigger), so a cap can't be escaped by re-pinning. A non-Draft application must have a pinned version.
+- A `return` or `reject` event needs a `reason_code` and a non-empty comment (check constraint on `workflow_events`).
+- Pilot only: `personnel_ref.service_no` must start `SYN-` (check constraint), so real service numbers can't be loaded. A real-data deployment drops it in its own migration.
+- Money columns are `bigint` whole sen. Migration files live in `src/db/migrations` (`0001_guards.sql` holds the triggers and grants); every later migration that adds a table grants `eharmony_app` only what it needs.
 - The self-approval check (actor ≠ applicant) runs on the server and is repeated in the action transaction.
 - Separation of duties: one user can't hold both the verifier and approver role for the same RC and service. The admin screen refuses it and the action transaction checks that the approver did not verify the same application. *Proposed; confirm with HR and audit (§9).*
 
