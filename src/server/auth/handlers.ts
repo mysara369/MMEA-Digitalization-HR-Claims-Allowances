@@ -171,11 +171,6 @@ export function handleMe(request: Request, deps: AuthDeps): Promise<Response> {
   )
 }
 
-/** GET /api/v1/queue: guarded now; ticket 7 fills it with the items routed to my role and scope. */
-export function handleQueue(request: Request, deps: AuthDeps): Promise<Response> {
-  return withApiAuth(request, deps, PAGE_ROLES['/queue'], async () => json({ items: [] }, 200))
-}
-
 export type PageAccess =
   | { status: 'signed_out' }
   | { status: 'forbidden'; home: string | null; fullName: string }
