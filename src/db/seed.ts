@@ -5,10 +5,12 @@
 // The 34 RCs are placeholders with realistic location types. The real RC list
 // replaces them once MMEA HR confirms it (it is reference data, not personal data).
 // Services, rules and routes: see seed-rules.ts (ticket 4). Closed services
-// and guidelines: see seed-guidelines.ts (ticket 5).
+// and guidelines: see seed-guidelines.ts (ticket 5). Finance print templates and
+// RC paying offices: see seed-finance-documents.ts (ticket 17).
 import { eq } from 'drizzle-orm'
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
 import * as schema from './schema.ts'
+import { seedFinanceDocuments } from './seed-finance-documents.ts'
 import { seedServicesPage } from './seed-guidelines.ts'
 import { seedServiceRules } from './seed-rules.ts'
 
@@ -71,5 +73,6 @@ export async function seed(db: Db): Promise<void> {
 
     await seedServiceRules(tx)
     await seedServicesPage(tx)
+    await seedFinanceDocuments(tx)
   })
 }
