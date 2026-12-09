@@ -29,3 +29,29 @@ export function formatBytes(n: number): string {
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
+
+/** How long something has waited, in words: "3 hours", "2 days". */
+export function waitingFor(sinceIso: string, nowIso: string): string {
+  const ms = Math.max(0, Date.parse(nowIso) - Date.parse(sinceIso))
+  const hours = Math.floor(ms / 3_600_000)
+  if (hours < 1) return 'under an hour'
+  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'}`
+  const days = Math.floor(hours / 24)
+  return `${days} days`
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  create: 'Draft started',
+  submit: 'Submitted',
+  verify: 'Verified',
+  return: 'Returned for correction',
+  approve: 'Approved',
+  reject: 'Rejected',
+  mark_paid: 'Marked paid',
+  hand_over: 'Handed over',
+}
+
+/** What an audit event did, in words. */
+export function actionLabel(action: string): string {
+  return ACTION_LABELS[action] ?? action.replace(/_/g, ' ')
+}

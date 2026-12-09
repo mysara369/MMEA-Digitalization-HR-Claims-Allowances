@@ -22,6 +22,7 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiLocalFilesRouteImport } from './routes/api/local-files'
 import { Route as ApplicationsIdRouteImport } from './routes/applications_.$id'
 import { Route as ApplicationsNewRouteImport } from './routes/applications_.new'
+import { Route as QueueIdRouteImport } from './routes/queue_.$id'
 import { Route as ApiAuthSignInRouteImport } from './routes/api/auth/sign-in'
 import { Route as ApiAuthSignOutRouteImport } from './routes/api/auth/sign-out'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
@@ -32,6 +33,7 @@ import { Route as ApiV1ApplicationsIdRouteImport } from './routes/api/v1/applica
 import { Route as ApiV1MeDependantsRouteImport } from './routes/api/v1/me/dependants'
 import { Route as ApiV1ServicesIndexRouteImport } from './routes/api/v1/services/index'
 import { Route as ApiV1ServicesIdRouteImport } from './routes/api/v1/services/$id'
+import { Route as ApiV1ApplicationsIdActionsRouteImport } from './routes/api/v1/applications/$id/actions'
 import { Route as ApiV1ApplicationsIdSubmitRouteImport } from './routes/api/v1/applications/$id/submit'
 import { Route as ApiV1DocumentsIdLinkRouteImport } from './routes/api/v1/documents/$id/link'
 import { Route as ApiV1ApplicationsIdDocumentsIndexRouteImport } from './routes/api/v1/applications/$id/documents/index'
@@ -102,6 +104,11 @@ const ApplicationsNewRoute = ApplicationsNewRouteImport.update({
   path: '/applications/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QueueIdRoute = QueueIdRouteImport.update({
+  id: '/queue_/$id',
+  path: '/queue/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSignInRoute = ApiAuthSignInRouteImport.update({
   id: '/api/auth/sign-in',
   path: '/api/auth/sign-in',
@@ -152,6 +159,12 @@ const ApiV1ServicesIdRoute = ApiV1ServicesIdRouteImport.update({
   path: '/api/v1/services/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ApplicationsIdActionsRoute =
+  ApiV1ApplicationsIdActionsRouteImport.update({
+    id: '/actions',
+    path: '/actions',
+    getParentRoute: () => ApiV1ApplicationsIdRoute,
+  } as any)
 const ApiV1ApplicationsIdSubmitRoute =
   ApiV1ApplicationsIdSubmitRouteImport.update({
     id: '/submit',
@@ -190,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/api/local-files': typeof ApiLocalFilesRoute
   '/applications/$id': typeof ApplicationsIdRoute
   '/applications/new': typeof ApplicationsNewRoute
+  '/queue/$id': typeof QueueIdRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
   '/api/v1/me': typeof ApiV1MeRouteWithChildren
@@ -200,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/applications/': typeof ApiV1ApplicationsIndexRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/actions': typeof ApiV1ApplicationsIdActionsRoute
   '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
   '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
   '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
@@ -219,6 +234,7 @@ export interface FileRoutesByTo {
   '/api/local-files': typeof ApiLocalFilesRoute
   '/applications/$id': typeof ApplicationsIdRoute
   '/applications/new': typeof ApplicationsNewRoute
+  '/queue/$id': typeof QueueIdRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
   '/api/v1/me': typeof ApiV1MeRouteWithChildren
@@ -229,6 +245,7 @@ export interface FileRoutesByTo {
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/applications': typeof ApiV1ApplicationsIndexRoute
   '/api/v1/services': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/actions': typeof ApiV1ApplicationsIdActionsRoute
   '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
   '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
   '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
@@ -249,6 +266,7 @@ export interface FileRoutesById {
   '/api/local-files': typeof ApiLocalFilesRoute
   '/applications_/$id': typeof ApplicationsIdRoute
   '/applications_/new': typeof ApplicationsNewRoute
+  '/queue_/$id': typeof QueueIdRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
   '/api/v1/me': typeof ApiV1MeRouteWithChildren
@@ -259,6 +277,7 @@ export interface FileRoutesById {
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/applications/': typeof ApiV1ApplicationsIndexRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/actions': typeof ApiV1ApplicationsIdActionsRoute
   '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
   '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
   '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
@@ -280,6 +299,7 @@ export interface FileRouteTypes {
     | '/api/local-files'
     | '/applications/$id'
     | '/applications/new'
+    | '/queue/$id'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
     | '/api/v1/me'
@@ -290,6 +310,7 @@ export interface FileRouteTypes {
     | '/api/v1/services/$id'
     | '/api/v1/applications/'
     | '/api/v1/services/'
+    | '/api/v1/applications/$id/actions'
     | '/api/v1/applications/$id/submit'
     | '/api/v1/documents/$id/link'
     | '/api/v1/applications/$id/documents/$documentId'
@@ -309,6 +330,7 @@ export interface FileRouteTypes {
     | '/api/local-files'
     | '/applications/$id'
     | '/applications/new'
+    | '/queue/$id'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
     | '/api/v1/me'
@@ -319,6 +341,7 @@ export interface FileRouteTypes {
     | '/api/v1/services/$id'
     | '/api/v1/applications'
     | '/api/v1/services'
+    | '/api/v1/applications/$id/actions'
     | '/api/v1/applications/$id/submit'
     | '/api/v1/documents/$id/link'
     | '/api/v1/applications/$id/documents/$documentId'
@@ -338,6 +361,7 @@ export interface FileRouteTypes {
     | '/api/local-files'
     | '/applications_/$id'
     | '/applications_/new'
+    | '/queue_/$id'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
     | '/api/v1/me'
@@ -348,6 +372,7 @@ export interface FileRouteTypes {
     | '/api/v1/services/$id'
     | '/api/v1/applications/'
     | '/api/v1/services/'
+    | '/api/v1/applications/$id/actions'
     | '/api/v1/applications/$id/submit'
     | '/api/v1/documents/$id/link'
     | '/api/v1/applications/$id/documents/$documentId'
@@ -368,6 +393,7 @@ export interface RootRouteChildren {
   ApiLocalFilesRoute: typeof ApiLocalFilesRoute
   ApplicationsIdRoute: typeof ApplicationsIdRoute
   ApplicationsNewRoute: typeof ApplicationsNewRoute
+  QueueIdRoute: typeof QueueIdRoute
   ApiAuthSignInRoute: typeof ApiAuthSignInRoute
   ApiAuthSignOutRoute: typeof ApiAuthSignOutRoute
   ApiV1MeRoute: typeof ApiV1MeRouteWithChildren
@@ -473,6 +499,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApplicationsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/queue_/$id': {
+      id: '/queue_/$id'
+      path: '/queue/$id'
+      fullPath: '/queue/$id'
+      preLoaderRoute: typeof QueueIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/sign-in': {
       id: '/api/auth/sign-in'
       path: '/api/auth/sign-in'
@@ -543,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ServicesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/applications/$id/actions': {
+      id: '/api/v1/applications/$id/actions'
+      path: '/actions'
+      fullPath: '/api/v1/applications/$id/actions'
+      preLoaderRoute: typeof ApiV1ApplicationsIdActionsRouteImport
+      parentRoute: typeof ApiV1ApplicationsIdRoute
+    }
     '/api/v1/applications/$id/submit': {
       id: '/api/v1/applications/$id/submit'
       path: '/submit'
@@ -586,12 +626,14 @@ const ApiV1MeRouteWithChildren =
   ApiV1MeRoute._addFileChildren(ApiV1MeRouteChildren)
 
 interface ApiV1ApplicationsIdRouteChildren {
+  ApiV1ApplicationsIdActionsRoute: typeof ApiV1ApplicationsIdActionsRoute
   ApiV1ApplicationsIdSubmitRoute: typeof ApiV1ApplicationsIdSubmitRoute
   ApiV1ApplicationsIdDocumentsDocumentIdRoute: typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
   ApiV1ApplicationsIdDocumentsIndexRoute: typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
 
 const ApiV1ApplicationsIdRouteChildren: ApiV1ApplicationsIdRouteChildren = {
+  ApiV1ApplicationsIdActionsRoute: ApiV1ApplicationsIdActionsRoute,
   ApiV1ApplicationsIdSubmitRoute: ApiV1ApplicationsIdSubmitRoute,
   ApiV1ApplicationsIdDocumentsDocumentIdRoute:
     ApiV1ApplicationsIdDocumentsDocumentIdRoute,
@@ -616,6 +658,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLocalFilesRoute: ApiLocalFilesRoute,
   ApplicationsIdRoute: ApplicationsIdRoute,
   ApplicationsNewRoute: ApplicationsNewRoute,
+  QueueIdRoute: QueueIdRoute,
   ApiAuthSignInRoute: ApiAuthSignInRoute,
   ApiAuthSignOutRoute: ApiAuthSignOutRoute,
   ApiV1MeRoute: ApiV1MeRouteWithChildren,
