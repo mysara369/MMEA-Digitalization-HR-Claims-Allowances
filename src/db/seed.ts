@@ -32,6 +32,10 @@ export const SYNTHETIC_USERS: { serviceNo: string; fullName: string; rc: string;
   { serviceNo: 'SYN-0002', fullName: 'Pegawai Ujian B', rc: 'RC20', grade: 'SYN-G1', post: 'Synthetic boat crew', roles: [{ role: 'applicant', rc: 'RC20' }] },
   { serviceNo: 'SYN-0003', fullName: 'Pegawai Ujian C', rc: 'RC05', grade: 'SYN-G2', post: 'Synthetic clerk', roles: [{ role: 'applicant', rc: 'RC05' }] },
   { serviceNo: 'SYN-0101', fullName: 'Penyemak Ujian', rc: 'RC20', grade: 'SYN-G3', post: 'Synthetic HR officer', roles: [{ role: 'verifier', rc: 'RC20' }] },
+  // Medical claims have two HR checks (decision of 9 Dec 2026, ticket 7): step 1 by a verifier assigned to the
+  // applicant's RC, step 2 by an HQ verifier assigned to every RC. SYN-0103 is a verifier in another RC.
+  { serviceNo: 'SYN-0102', fullName: 'Penyemak Ujian HQ', rc: 'RC01', grade: 'SYN-G4', post: 'Synthetic HQ HR officer', roles: [{ role: 'verifier', rc: null }] },
+  { serviceNo: 'SYN-0103', fullName: 'Penyemak Ujian Lain', rc: 'RC05', grade: 'SYN-G3', post: 'Synthetic HR officer', roles: [{ role: 'verifier', rc: 'RC05' }] },
   { serviceNo: 'SYN-0201', fullName: 'Pelulus Ujian', rc: 'RC20', grade: 'SYN-G5', post: 'Synthetic commanding officer', roles: [{ role: 'approver', rc: 'RC20' }] },
   { serviceNo: 'SYN-0301', fullName: 'Kewangan Ujian', rc: 'RC01', grade: 'SYN-G3', post: 'Synthetic finance officer', roles: [{ role: 'finance', rc: null }] },
   { serviceNo: 'SYN-0401', fullName: 'Pengurusan Ujian', rc: 'RC01', grade: 'SYN-G6', post: 'Synthetic HR director', roles: [{ role: 'management', rc: null }] },
