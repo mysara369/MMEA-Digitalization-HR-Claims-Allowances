@@ -1,6 +1,6 @@
 # Finance print documents: Kew.8 (design for ticket 17)
 
-Version 0.1 · 9 Dec 2026 · Owner: Aisya Maisarah, MMEA HR · Status: **proposal, waiting for Camai's OK before any code (AGENTS.md)**
+Version 0.1 · 9 Dec 2026 · Owner: Aisya Maisarah, MMEA HR · Status: **approved by Camai 9 Dec 2026; built in ticket 17, except appending the uploaded files (§7)**
 Builds on: ARCHITECTURE §2.3 (outbound designed, not wired), §3 (Application review), §4, §5, §6. Sources for the services: `docs/sources/warm-clothing.md`, `docs/sources/ceremonial-attire.md`.
 
 ## 1. Why
@@ -75,9 +75,9 @@ Not mapped yet. The image received is too small to read the fields, and the inne
 So other documents Finance needs on paper can reuse it:
 
 1. **`document_templates` table (versioned like rules).** `code` (`kew8`), `version`, `title`, `form_ref` ("Kew. B.-P.a. 16/6"), the page layout (field positions on the page) and a field map from template fields to *allowed sources*: `claim.*`, `ref.*`, `config.*`, `event.*`, `system.*`, `hand` (blank box). A published template version is frozen, as rule versions are. Sources are a fixed allow-list in code, so a template can't pull medical documents, dependant data or anything outside the list.
-2. **The rule version decides which documents a service produces.** New field on `service_rule_versions`: `finance_documents: [{ template: 'kew8', from_status: 'sent_to_finance', roles: ['verifier', 'finance'], change_label: '…' }]`. b2 and b1 get one entry each; (a) gets none. Turning the Kew.8 off when JANM changes the rule is a new rule version.
-3. **Rendering on the server, on demand.** `GET /api/v1/applications/{id}/documents/finance/{templateCode}.pdf`. Role and scope check (§3), ownership/assignment check, status check (`from_status` or later), then the PDF is drawn from the pinned rule version, the template version and the data. Proposed library: `pdf-lib` (pure TypeScript, no headless browser, runs on Vercel and on premise). The applicant can't print it; medical sensitivity never applies because only the listed sources are readable.
-4. **The PDF isn't stored.** It's rebuilt from frozen data (pinned rule version, frozen template version, append-only events, `approved_sen`), so the same application gives the same content every time. That's why this design **doesn't depend on ticket 6's storage choice**.
+2. **The rule version decides which documents a service produces.** New field on `service_rule_versions`: `finance_documents: [{ template: 'kew8', fromStatus: 'sent_to_finance', roles: ['verifier', 'finance'], changeLabel: '…', attach: [] }]`. (a) gets one from rule version 2 (`MEDICAL_RULES_V2`, `src/db/seed-finance-documents.ts`); b2 and b1 get one each in ticket 15 (`kew8Allowance()`). The entry on the application's **pinned** version applies, so a claim submitted under version 1 has no Kew.8. Turning the Kew.8 off when JANM changes the rule is a new rule version.
+3. **Rendering on the server, on demand.** `GET /api/v1/applications/{id}/finance-documents/{templateCode}` (returns `application/pdf`). Role and scope check (§3), ownership/assignment check, status check (`from_status` or later), then the PDF is drawn from the pinned rule version, the template version and the data. Library: `pdf-lib` (pure TypeScript, no headless browser, runs on Vercel and on premise). The applicant can't print it; medical sensitivity never applies because only the listed sources are readable.
+4. **The PDF isn't stored.** It's rebuilt from frozen data (pinned rule version, frozen template version, append-only events, `approved_sen`), so the same inputs give the same bytes (a test checks this). Each print has its own print id and time on the page, so each print has its own hash. That's why this design **doesn't depend on ticket 6's storage choice**.
 
 ## 4a. Finance pack (medical claims)
 
@@ -92,7 +92,8 @@ For (a), "Print for Finance" gives **one PDF**: the Kew.8 first, then the office
 Every generation is an audit event, written before the PDF is returned:
 
 - New `workflow_action` value **`generate_document`**: `from_status` = `to_status` (it's not a transition, so the engine and TAT views ignore it), actor, role, channel, timestamp.
-- New nullable column on `workflow_events`, **`document_ref`**: `kew8@v1#sha256:…`, the template, its version and a hash of the PDF bytes. For a Finance pack it also lists the ids of the documents included. If a paper Kew.8 is ever disputed, HR can regenerate it and compare the hash.
+- New nullable column on `workflow_events`, **`document_ref`**: `kew8@v1 print:<id> sha256:<hash> docs:<ids>`, the template and its version, the print id printed in the page footer, a hash of the PDF bytes, and for a Finance pack the ids of the documents listed. If a paper Kew.8 is ever disputed, its footer print id finds the event: who printed it, when, from which template, and the file's hash.
+- Database guards (`0004`): `document_ref` is required for `generate_document` and refused on any other action, and a print event can't change the status. The append-only trigger covers it like every other event.
 - A reprint is a new event, so the auditor sees every print, by whom and when. No limit on reprints in the pilot; the trail shows them.
 - Both changes are additive (one migration: `ALTER TYPE … ADD VALUE`, `ADD COLUMN`). The append-only trigger is unchanged.
 
@@ -123,7 +124,22 @@ Camai asked for a digital signature by the HR verifier. Three things shape it:
 
 **HRMIS-only fields.** Pay number and monthly salary are exactly what the brief keeps out (no salary data; HRMIS owns it). In the pilot they print as marked blank boxes and HR copies them from HRMIS. Reading them on demand through the adapter at print time is possible later, but it adds salary to what eHARMONY reads, so it needs ICT and data-governance approval first and a row in `docs/data-dictionary.md`.
 
-## 7. Open questions for Camai (and PSM / PTJ finance)
+## 7. What is built, and what is left (9 Dec 2026)
+
+Built in ticket 17:
+- `document_templates` (frozen once published, `0005`), the Kew.8 template v1, the allow-listed sources, the `kew8-front-v1` drawing (pdf-lib), and synthetic paying offices per RC (`responsibility_centres.finance_office`).
+- `GET /api/v1/applications/{id}/finance-documents/{templateCode}`, with the role, RC and service scope, self, status and pinned-rule checks, and the `generate_document` audit event.
+- Medical rule version 2 with the Kew.8 and its Finance pack, published by `npm run db:seed` (not by `seed()`, so earlier tickets' tests keep version 1).
+- The Finance pack's **enclosure page**: a list of the claim form and receipts going with the Kew.8 (label, upload date, pages, hash), filtered by what Finance may open.
+
+Left, and why:
+- **Appending the uploaded files themselves** to the medical pack. The files live in ticket 6's private storage, which isn't built yet. When it is, the renderer reads each listed document through ticket 6's storage adapter and appends its pages after the enclosure page. Nothing else changes: the rule, the filter and the audit event already cover it.
+- **The "Print Kew.8" button.** The Application review screen comes with tickets 7–9; the button calls this route.
+- **b2 and b1 entries.** Ticket 15 adds `kew8Allowance('Elaun-elaun: …')` to their rule versions.
+- **TAT views (ticket 11)** must skip `generate_document` events.
+- **Pilot data.** Camai runs `npm run db:migrate` and `npm run db:seed` on the pilot after merge (AGENTS.md: the agent doesn't migrate production).
+
+## 8. Open questions for Camai (and PSM / PTJ finance)
 
 - **Q1.** Medical claims (a): **answered 9 Dec 2026, a Kew.8 is needed, with the forms and supporting documents.** Still to confirm: does Finance need the clinical or specialist report, or only the claim form, receipts and approval?
 - **Q2.** For a one-off allowance or a medical reimbursement, how does PSM fill "Butir-butir Perubahan" and "Gaji Bulanan" today: basic pay, the amount, or blank? A redacted or synthetic filled example would settle the layout.
