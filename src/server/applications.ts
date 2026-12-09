@@ -1,0 +1,554 @@
+// Applications: create, save, upload, submit, and document links (ticket 6;
+// ARCHITECTURE §3 New application, §4, §5 `applications`,
+// `application_documents`, §6, §7 object storage).
+//
+// Rules kept here:
+// - Every read and write checks the signed-in user. An application that isn't
+//   yours, or that doesn't exist, is "not found" either way, so ids can't be
+//   probed.
+// - The checklist, conditions, document sensitivity and who may open each
+//   sensitivity come from the rule version: the version in force while the
+//   application is a draft, and the version pinned at first submit after that.
+// - Amounts are parsed to whole sen on the server. Sensitivity is taken from
+//   the checklist item, never from the browser.
+// - Submit locks the application row and writes the status and its audit
+//   event in one transaction (§5 database guards).
+// - Nothing is deleted: removing a document marks its row. Links are never
+//   logged or stored.
+import { randomUUID, createHash } from 'node:crypto'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { z } from 'zod'
+import type { DocumentStore } from '../adapters/storage/document-store.ts'
+import * as schema from '../db/schema.ts'
+import {
+  FIELD_PATTERN,
+  missingItems,
+  needsPatientName,
+  PATIENT_NAME_FIELD,
+  PATIENT_NAME_MAX,
+  questionsFor,
+  VALUE_PATTERN,
+  type Question,
+} from '../lib/form-fields.ts'
+import { hasRole, type Principal, type Role } from './auth/principal.ts'
+import type { AppDb } from './rate-limit.ts'
+import { getRuleVersion, getRuleVersionInForce, malaysiaDate, toEngineRule, type RuleVersion } from './rules.ts'
+import { assertServiceOpen, ServiceError, toRulesView, type RulesView } from './services.ts'
+import { checkUploadedFile, parseRinggitToSen } from './upload-file.ts'
+import { decideTransition } from './workflow.ts'
+
+export type Channel = (typeof schema.channel.enumValues)[number]
+type Status = (typeof schema.applicationStatus.enumValues)[number]
+
+/** How long a document link works. Short: it is opened at once, and it can't be revoked. */
+export const LINK_TTL_SECONDS = 5 * 60
+
+export type ApplicationErrorCode =
+  | 'not_found'
+  | 'forbidden'
+  | 'invalid'
+  | 'not_editable'
+  | 'incomplete'
+  | 'service_closed'
+  | 'file_refused'
+  | 'storage_unavailable'
+
+export class ApplicationError extends Error {
+  readonly code: ApplicationErrorCode
+  /** For `incomplete`: the required items still missing, in checklist order. */
+  readonly missing: { key: string; label: string }[]
+  constructor(code: ApplicationErrorCode, message: string, missing: { key: string; label: string }[] = []) {
+    super(message)
+    this.name = 'ApplicationError'
+    this.code = code
+    this.missing = missing
+  }
+}
+
+const NOT_FOUND = 'Application not found.'
+const EDITABLE: readonly Status[] = ['draft', 'returned']
+
+// ---------------------------------------------------------------------------
+// Input schemas (Zod). Shapes only; values are checked against the rule
+// version below.
+// ---------------------------------------------------------------------------
+
+export const formInput = z.record(z.string().regex(FIELD_PATTERN), z.string().trim().max(PATIENT_NAME_MAX)).refine((r) => Object.keys(r).length <= 20, 'Too many answers')
+
+export const draftInput = z.strictObject({
+  form: formInput.default({}),
+  /** Ringgit as typed, e.g. "1,234.50". Parsed to whole sen on the server. */
+  claimedAmount: z.string().trim().max(20).optional(),
+})
+
+export type DraftInput = z.input<typeof draftInput>
+
+export const createInput = z.strictObject({ serviceCode: z.string().max(30) })
+
+// ---------------------------------------------------------------------------
+// Loading, with the ownership check
+// ---------------------------------------------------------------------------
+
+type AppRow = typeof schema.applications.$inferSelect
+
+interface Loaded {
+  app: AppRow
+  serviceCode: string
+  serviceName: string
+}
+
+async function loadApplication(db: AppDb, id: string, opts: { lock?: boolean } = {}): Promise<Loaded | null> {
+  if (!z.uuid().safeParse(id).success) return null
+  const q = db
+    .select({ app: schema.applications, serviceCode: schema.services.code, serviceName: schema.services.name })
+    .from(schema.applications)
+    .innerJoin(schema.services, eq(schema.services.id, schema.applications.serviceId))
+    .where(eq(schema.applications.id, id))
+  const [row] = opts.lock ? await q.for('update', { of: schema.applications }) : await q
+  return row ?? null
+}
+
+/** The applicant's own application, or "not found". */
+async function loadOwn(db: AppDb, p: Principal, id: string, opts: { lock?: boolean } = {}): Promise<Loaded> {
+  const row = await loadApplication(db, id, opts)
+  if (!row || row.app.applicantUserId !== p.userId || !hasRole(p, 'applicant')) throw new ApplicationError('not_found', NOT_FOUND)
+  return row
+}
+
+/** The pinned version once submitted; the version in force today while a draft. */
+async function rulesFor(db: AppDb, l: Loaded, onDate: string = malaysiaDate()): Promise<RuleVersion> {
+  const v = l.app.ruleVersionId ? await getRuleVersion(db, l.app.ruleVersionId) : await getRuleVersionInForce(db, l.serviceCode, onDate)
+  if (!v) throw new ApplicationError('service_closed', 'This service has no published rules in force, so the application cannot continue.')
+  return v
+}
+
+function assertEditable(app: AppRow) {
+  if (!EDITABLE.includes(app.status)) throw new ApplicationError('not_editable', 'This application has been submitted and can no longer be changed.')
+}
+
+// ---------------------------------------------------------------------------
+// Form answers and amount
+// ---------------------------------------------------------------------------
+
+/**
+ * Keeps only answers the rule version asks for, with allowed values, plus the
+ * patient's name where the answers need it. `complete` also requires every
+ * question to be answered (submit); a draft may be partial.
+ */
+export function checkForm(questions: readonly Question[], raw: Record<string, string>, complete: boolean): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const q of questions) {
+    const v = raw[q.field]?.trim()
+    if (!v) {
+      if (complete) throw new ApplicationError('invalid', `Answer: ${q.label}`)
+      continue
+    }
+    if (!VALUE_PATTERN.test(v) || !q.options.some((o) => o.value === v)) throw new ApplicationError('invalid', `That answer isn't one of the options: ${q.label}`)
+    out[q.field] = v
+  }
+  for (const key of Object.keys(raw)) {
+    if (key !== PATIENT_NAME_FIELD && !questions.some((q) => q.field === key)) throw new ApplicationError('invalid', 'The form has an answer this service does not ask for.')
+  }
+  if (needsPatientName(questions, out)) {
+    const name = raw[PATIENT_NAME_FIELD]?.trim().replace(/\s+/g, ' ')
+    if (name) out[PATIENT_NAME_FIELD] = name
+    else if (complete) throw new ApplicationError('invalid', "Enter the patient's name.")
+  }
+  return out
+}
+
+/** Services whose route ends in a payment need an amount; a pre-approval or hand-over may leave it empty. */
+function needsAmount(v: RuleVersion): boolean {
+  return v.steps.some((s) => s.allowedActions.includes('mark_paid'))
+}
+
+function parseAmount(raw: string | undefined, required: boolean): number | null {
+  if (raw === undefined || raw === '') {
+    if (required) throw new ApplicationError('invalid', 'Enter the amount you are claiming.')
+    return null
+  }
+  const sen = parseRinggitToSen(raw)
+  if (sen === null) throw new ApplicationError('invalid', 'Enter the amount in ringgit, for example 120.50.')
+  if (required && sen === 0) throw new ApplicationError('invalid', 'The amount must be more than RM 0.00.')
+  return sen
+}
+
+// ---------------------------------------------------------------------------
+// Views
+// ---------------------------------------------------------------------------
+
+export interface DocumentView {
+  id: string
+  /** The checklist item this document is for. */
+  docType: string
+  medical: boolean
+  mimeType: string
+  sizeBytes: number
+  pageCount: number | null
+  uploadedAt: string
+}
+
+export interface ApplicationView {
+  id: string
+  status: Status
+  service: { code: string; name: string }
+  applicant: { serviceNo: string; fullName: string; rcCode: string; rcName: string }
+  /** The rules this application is checked against (pinned, or in force while a draft). */
+  rules: RulesView
+  questions: Question[]
+  form: Record<string, string>
+  /** Whole sen; null while not entered. */
+  claimedSen: number | null
+  amountRequired: boolean
+  documents: DocumentView[]
+  /** Required items still without a document, for these answers. */
+  missing: { key: string; label: string }[]
+  createdAt: string
+  submittedAt: string | null
+}
+
+async function activeDocuments(db: AppDb, applicationId: string) {
+  return db
+    .select()
+    .from(schema.applicationDocuments)
+    .where(and(eq(schema.applicationDocuments.applicationId, applicationId), isNull(schema.applicationDocuments.removedAt)))
+    .orderBy(asc(schema.applicationDocuments.createdAt))
+}
+
+async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
+  const v = await rulesFor(db, l)
+  const [who] = await db
+    .select({ serviceNo: schema.users.serviceNo, fullName: schema.personnelRef.fullName, rcCode: schema.responsibilityCentres.code, rcName: schema.responsibilityCentres.name })
+    .from(schema.users)
+    .innerJoin(schema.personnelRef, eq(schema.personnelRef.serviceNo, schema.users.serviceNo))
+    .innerJoin(schema.responsibilityCentres, eq(schema.responsibilityCentres.id, l.app.rcId))
+    .where(eq(schema.users.id, l.app.applicantUserId))
+  const docs = await activeDocuments(db, l.app.id)
+  const form = l.app.formData ?? {}
+  const amountRequired = needsAmount(v)
+  return {
+    id: l.app.id,
+    status: l.app.status,
+    service: { code: l.serviceCode, name: l.serviceName },
+    applicant: who!,
+    rules: toRulesView(v),
+    questions: questionsFor(v.checklist),
+    form,
+    // A draft row holds 0 until an amount is saved; show that as "not entered" where an amount is needed.
+    claimedSen: l.app.status === 'draft' && l.app.claimedSen === 0 && amountRequired ? null : l.app.claimedSen,
+    amountRequired,
+    documents: docs.map((d) => ({
+      id: d.id,
+      docType: d.docType,
+      medical: d.sensitivity === 'medical',
+      mimeType: d.mimeType,
+      sizeBytes: d.sizeBytes,
+      pageCount: d.pageCount,
+      uploadedAt: d.createdAt.toISOString(),
+    })),
+    missing: missingItems(v.checklist, form, new Set(docs.map((d) => d.docType))).map((i) => ({ key: i.key, label: i.label })),
+    createdAt: l.app.createdAt.toISOString(),
+    submittedAt: l.app.submittedAt?.toISOString() ?? null,
+  }
+}
+
+export async function getOwnApplication(db: AppDb, p: Principal, id: string): Promise<ApplicationView> {
+  return viewOf(db, await loadOwn(db, p, id))
+}
+
+export interface ApplicationSummary {
+  id: string
+  serviceName: string
+  status: Status
+  claimedSen: number
+  createdAt: string
+  submittedAt: string | null
+}
+
+/** The applicant's own applications, newest first. Ticket 10 adds the timeline. */
+export async function listOwnApplications(db: AppDb, p: Principal): Promise<ApplicationSummary[]> {
+  if (!hasRole(p, 'applicant')) return []
+  const rows = await db
+    .select({ app: schema.applications, serviceName: schema.services.name })
+    .from(schema.applications)
+    .innerJoin(schema.services, eq(schema.services.id, schema.applications.serviceId))
+    .where(eq(schema.applications.applicantUserId, p.userId))
+    .orderBy(desc(schema.applications.createdAt))
+    .limit(100)
+  return rows.map((r) => ({
+    id: r.app.id,
+    serviceName: r.serviceName,
+    status: r.app.status,
+    claimedSen: r.app.claimedSen,
+    createdAt: r.app.createdAt.toISOString(),
+    submittedAt: r.app.submittedAt?.toISOString() ?? null,
+  }))
+}
+
+// ---------------------------------------------------------------------------
+// Create, save, upload, remove
+// ---------------------------------------------------------------------------
+
+/**
+ * Starts a draft for an open service, in the applicant's own RC (from the
+ * read-only HRMIS copy). The `create` event and the row are written together.
+ */
+export async function createApplication(db: AppDb, p: Principal, serviceCode: string, channel: Channel): Promise<{ id: string }> {
+  let serviceId: number
+  try {
+    ;({ serviceId } = await assertServiceOpen(db, serviceCode))
+  } catch (e) {
+    if (e instanceof ServiceError) throw new ApplicationError(e.code === 'unknown_service' ? 'not_found' : 'service_closed', e.message)
+    throw e
+  }
+  if (!hasRole(p, 'applicant', { rcId: p.rcId, serviceId })) throw new ApplicationError('forbidden', 'Your role does not include applying for this service.')
+  return db.transaction(async (tx) => {
+    const [app] = await tx.insert(schema.applications).values({ applicantUserId: p.userId, rcId: p.rcId, serviceId }).returning({ id: schema.applications.id })
+    await tx.insert(schema.workflowEvents).values({ applicationId: app!.id, actorUserId: p.userId, actorRole: 'applicant', action: 'create', fromStatus: null, toStatus: 'draft', channel })
+    return { id: app!.id }
+  })
+}
+
+/** Saves answers and the amount on a Draft or Returned application. Not a status change, so no audit event. */
+export async function saveDraft(db: AppDb, p: Principal, id: string, input: DraftInput): Promise<ApplicationView> {
+  const body = draftInput.safeParse(input)
+  if (!body.success) throw new ApplicationError('invalid', 'The form could not be read. Check your answers and try again.')
+  return db.transaction(async (tx) => {
+    const l = await loadOwn(tx, p, id, { lock: true })
+    assertEditable(l.app)
+    const v = await rulesFor(tx, l)
+    const form = checkForm(questionsFor(v.checklist), body.data.form, false)
+    const sen = parseAmount(body.data.claimedAmount, false)
+    await tx
+      .update(schema.applications)
+      .set({ formData: form, ...(sen === null ? {} : { claimedSen: sen }) })
+      .where(eq(schema.applications.id, l.app.id))
+    return viewOf(tx, { ...l, app: { ...l.app, formData: form, claimedSen: sen ?? l.app.claimedSen } })
+  })
+}
+
+/**
+ * Stores one uploaded file for a checklist item. The file is checked (size,
+ * real type, no scripts) before anything is stored; the row is written only
+ * if the application is still editable once the file is stored.
+ */
+export async function addDocument(
+  db: AppDb,
+  store: DocumentStore,
+  p: Principal,
+  id: string,
+  docType: string,
+  bytes: Uint8Array,
+  log: (e: Record<string, unknown>) => void = () => {},
+): Promise<DocumentView> {
+  const l = await loadOwn(db, p, id)
+  assertEditable(l.app)
+  const v = await rulesFor(db, l)
+  const item = v.checklist.find((i) => i.key === docType)
+  if (!item) throw new ApplicationError('invalid', 'Choose which checklist item this document is for.')
+
+  const file = checkUploadedFile(bytes)
+  if (!file.ok) throw new ApplicationError('file_refused', file.message)
+
+  // The key holds no name, service number or file name: only ids the server chose.
+  const key = `applications/${l.app.id}/${randomUUID()}.${file.extension}`
+  try {
+    await store.put(key, bytes, file.mimeType)
+  } catch {
+    throw new ApplicationError('storage_unavailable', 'Uploads are not available right now. Please try again later.')
+  }
+
+  const doc = await db.transaction(async (tx) => {
+    const locked = await loadOwn(tx, p, id, { lock: true })
+    assertEditable(locked.app)
+    const [row] = await tx
+      .insert(schema.applicationDocuments)
+      .values({
+        applicationId: l.app.id,
+        storageKey: key,
+        docType: item.key,
+        sensitivity: item.sensitivity,
+        mimeType: file.mimeType,
+        sizeBytes: bytes.byteLength,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        pageCount: file.pageCount,
+        uploadedBy: p.userId,
+      })
+      .returning()
+    return row!
+  }).catch((e: unknown) => {
+    // The stored file has no row: it is unreachable (no link can name it). Logged without the key.
+    log({ event: 'document_upload', outcome: 'orphaned_file', applicationId: l.app.id })
+    throw e
+  })
+  log({ event: 'document_upload', outcome: 'ok', applicationId: l.app.id, documentId: doc.id, store: store.storeName })
+  return {
+    id: doc.id,
+    docType: doc.docType,
+    medical: doc.sensitivity === 'medical',
+    mimeType: doc.mimeType,
+    sizeBytes: doc.sizeBytes,
+    pageCount: doc.pageCount,
+    uploadedAt: doc.createdAt.toISOString(),
+  }
+}
+
+/** Takes a document off a Draft or Returned application. The row and the file stay (decision 12). */
+export async function removeDocument(db: AppDb, p: Principal, id: string, documentId: string): Promise<void> {
+  if (!z.uuid().safeParse(documentId).success) throw new ApplicationError('not_found', 'Document not found.')
+  await db.transaction(async (tx) => {
+    const l = await loadOwn(tx, p, id, { lock: true })
+    assertEditable(l.app)
+    const done = await tx
+      .update(schema.applicationDocuments)
+      .set({ removedAt: new Date() })
+      .where(
+        and(
+          eq(schema.applicationDocuments.id, documentId),
+          eq(schema.applicationDocuments.applicationId, l.app.id),
+          isNull(schema.applicationDocuments.removedAt),
+        ),
+      )
+      .returning({ id: schema.applicationDocuments.id })
+    if (done.length === 0) throw new ApplicationError('not_found', 'Document not found.')
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Submit (and resubmit after a return)
+// ---------------------------------------------------------------------------
+
+export interface SubmitResult {
+  id: string
+  status: Status
+  currentStep: number | null
+  ruleVersion: number
+}
+
+/**
+ * Checks completeness against the rule version and submits, in one
+ * transaction with the application row locked:
+ * - first submit pins the version in force today; a resubmit after a return
+ *   keeps the pinned version and goes back to step 1 (§6);
+ * - every question answered, the amount parsed to whole sen, and every
+ *   required document present, or it is refused with the list of what's missing;
+ * - the status change and one `submit` event, with the device channel.
+ */
+export async function submitApplication(db: AppDb, p: Principal, id: string, input: DraftInput, channel: Channel): Promise<SubmitResult> {
+  const body = draftInput.safeParse(input)
+  if (!body.success) throw new ApplicationError('invalid', 'The form could not be read. Check your answers and try again.')
+  return db.transaction(async (tx) => {
+    const l = await loadOwn(tx, p, id, { lock: true })
+    assertEditable(l.app)
+    if (!l.app.ruleVersionId) {
+      // First submit: the service must still be open, and its rules in force today are pinned.
+      try {
+        await assertServiceOpen(tx, l.serviceCode)
+      } catch (e) {
+        if (e instanceof ServiceError) throw new ApplicationError('service_closed', e.message)
+        throw e
+      }
+    }
+    const v = await rulesFor(tx, l)
+    const form = checkForm(questionsFor(v.checklist), body.data.form, true)
+    const sen = parseAmount(body.data.claimedAmount, needsAmount(v)) ?? 0
+
+    const docs = await activeDocuments(tx, l.app.id)
+    const missing = missingItems(v.checklist, form, new Set(docs.map((d) => d.docType)))
+    if (missing.length > 0) {
+      throw new ApplicationError(
+        'incomplete',
+        `${missing.length} required document${missing.length === 1 ? ' is' : 's are'} missing.`,
+        missing.map((i) => ({ key: i.key, label: i.label })),
+      )
+    }
+
+    const t = decideTransition(toEngineRule(v), { status: l.app.status, currentStep: l.app.currentStep, applicantUserId: l.app.applicantUserId }, { action: 'submit', actorUserId: p.userId, actorRole: 'applicant' }, [])
+    if (!t.ok) throw new ApplicationError('not_editable', 'This application cannot be submitted now.')
+
+    const now = new Date()
+    await tx
+      .update(schema.applications)
+      .set({
+        status: t.toStatus,
+        currentStep: t.toStep,
+        ruleVersionId: v.id,
+        formData: form,
+        claimedSen: sen,
+        // The first submit date stays; TAT for a resubmit comes from the events (§6).
+        submittedAt: l.app.submittedAt ?? now,
+      })
+      .where(eq(schema.applications.id, l.app.id))
+    await tx.insert(schema.workflowEvents).values({
+      applicationId: l.app.id,
+      actorUserId: p.userId,
+      actorRole: 'applicant',
+      action: 'submit',
+      fromStatus: t.fromStatus,
+      toStatus: t.toStatus,
+      channel,
+      createdAt: now,
+    })
+    return { id: l.app.id, status: t.toStatus, currentStep: t.toStep, ruleVersion: v.version }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Document links (reused by the review page, tickets 7–9)
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether `p` may open a document. The applicant may open their own. Anyone
+ * else needs a role that the application's pinned rule version lets open the
+ * document's sensitivity (e.g. medical: verifier and approver, never Finance),
+ * held for the application's RC and service, and the application must be
+ * submitted (staff never see drafts).
+ */
+export function mayOpenDocument(
+  p: Principal,
+  app: { applicantUserId: string; rcId: number; serviceId: number; status: Status },
+  sensitivity: string,
+  documentAccess: Record<string, string[]> | null,
+): boolean {
+  if (app.applicantUserId === p.userId) return hasRole(p, 'applicant')
+  if (app.status === 'draft' || !documentAccess) return false
+  const roles = (documentAccess[sensitivity] ?? []) as Role[]
+  return roles.some((r) => hasRole(p, r, { rcId: app.rcId, serviceId: app.serviceId }))
+}
+
+/**
+ * A short-lived read-only link to one document, after the role and
+ * sensitivity check. "Not found" for a document the user may not open, so
+ * existence isn't revealed. The link itself is never logged.
+ */
+export async function documentLink(
+  db: AppDb,
+  store: DocumentStore,
+  p: Principal,
+  documentId: string,
+  opts: { now?: Date; log?: (e: Record<string, unknown>) => void } = {},
+): Promise<{ url: string; expiresAt: string }> {
+  const log = opts.log ?? (() => {})
+  const notFound = () => {
+    log({ event: 'document_link', outcome: 'refused', userId: p.userId })
+    return new ApplicationError('not_found', 'Document not found.')
+  }
+  if (!z.uuid().safeParse(documentId).success) throw notFound()
+  const [row] = await db
+    .select({ doc: schema.applicationDocuments, app: schema.applications, access: schema.serviceRuleVersions.documentAccess })
+    .from(schema.applicationDocuments)
+    .innerJoin(schema.applications, eq(schema.applications.id, schema.applicationDocuments.applicationId))
+    .leftJoin(schema.serviceRuleVersions, eq(schema.serviceRuleVersions.id, schema.applications.ruleVersionId))
+    .where(and(eq(schema.applicationDocuments.id, documentId), isNull(schema.applicationDocuments.removedAt)))
+  if (!row || !mayOpenDocument(p, row.app, row.doc.sensitivity, row.access)) throw notFound()
+
+  const validUntil = new Date((opts.now ?? new Date()).getTime() + LINK_TTL_SECONDS * 1000)
+  let url: string
+  try {
+    url = await store.signedLink(row.doc.storageKey, validUntil)
+  } catch {
+    throw new ApplicationError('storage_unavailable', 'Documents are not available right now. Please try again later.')
+  }
+  log({ event: 'document_link', outcome: 'issued', userId: p.userId, documentId: row.doc.id, sensitivity: row.doc.sensitivity })
+  return { url, expiresAt: validUntil.toISOString() }
+}
