@@ -65,6 +65,11 @@ export const workflowAction = pgEnum('workflow_action', [
   'reject',
   'mark_paid',
   'hand_over',
+  /**
+   * A Finance print document (e.g. Kew.8) was generated (ticket 17). Not a
+   * transition: from_status = to_status, and TAT views must ignore it.
+   */
+  'generate_document',
 ])
 
 export const documentSensitivity = pgEnum('document_sensitivity', ['normal', 'medical'])
@@ -79,12 +84,27 @@ export const outboxStatus = pgEnum('outbox_status', ['pending', 'exported'])
 // Reference data
 // ---------------------------------------------------------------------------
 
+/**
+ * The paying office for an RC, printed in a Kew.8 header (ticket 17). Reference
+ * data (addresses of government offices), not personal data.
+ */
+export interface FinanceOffice {
+  /** Alamat Negeri */
+  state: string
+  /** Bandaran/Negeri */
+  town: string
+  /** Alamat Perbendaharaan: the paying JANM office */
+  treasuryAddress: string
+}
+
 export const responsibilityCentres = pgTable('responsibility_centres', {
   id: smallint('id').primaryKey().generatedAlwaysAsIdentity(),
   code: text('code').notNull().unique(),
   name: text('name').notNull(),
   locationType: locationType('location_type').notNull(),
   state: text('state'),
+  /** Null until HR sets it; a Kew.8 then prints those header lines blank. */
+  financeOffice: jsonb('finance_office').$type<FinanceOffice>(),
 })
 
 /**
@@ -167,6 +187,27 @@ export interface ChecklistItem {
   controlTag: 'mandatory_control' | 'configurable_control' | 'inherited_practice' | 'digital_redesign_opportunity'
 }
 
+/**
+ * A print document a service produces for Finance (ticket 17), e.g. the Kew.8.
+ * Part of the versioned rule, so switching the Kew.8 off when JANM changes the
+ * rule is a new rule version, not a code change.
+ */
+export interface FinanceDocumentRule {
+  /** `document_templates.code`, e.g. `kew8`. The newest published template version is used. */
+  template: string
+  /** The earliest status at which it can be printed, e.g. `sent_to_finance`. */
+  fromStatus: 'pending_approval' | 'sent_to_finance' | 'completed'
+  /** Who may print it, within their RC and service scope. Never the applicant. */
+  roles: ('verifier' | 'approver' | 'finance')[]
+  /** "Butir-butir Perubahan" text, e.g. "Elaun-elaun: Bantuan Pakaian Panas (bayaran sekali)". */
+  changeLabel: string
+  /**
+   * Checklist items whose uploaded documents go with it to Finance (the medical
+   * Finance pack). Items Finance may not open (`documentAccess`) are always left out.
+   */
+  attach: string[]
+}
+
 export interface ReasonCode {
   code: string
   label: string
@@ -189,6 +230,8 @@ export const serviceRuleVersions = pgTable(
     /** Which roles may open each document sensitivity, e.g. { medical: ['verifier', 'approver'] }. */
     documentAccess: jsonb('document_access').$type<Record<string, string[]>>().notNull().default({}),
     returnReasonCodes: jsonb('return_reason_codes').$type<ReasonCode[]>().notNull().default([]),
+    /** Print documents for Finance (ticket 17). Empty means none. */
+    financeDocuments: jsonb('finance_documents').$type<FinanceDocumentRule[]>().notNull().default([]),
     effectiveFrom: date('effective_from').notNull(),
     /**
      * Separation of duties (decision 15, proposed): the approver may not be the
@@ -330,9 +373,20 @@ export const workflowEvents = pgTable(
     /** From the pinned rule version's reason codes. Required for return and reject. */
     reasonCode: text('reason_code'),
     channel: channel('channel'),
+    /**
+     * For `generate_document` only (ticket 17): template code and version, the
+     * print id shown on the paper, the PDF's SHA-256, and any attached document ids.
+     */
+    documentRef: text('document_ref'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check(
+      'workflow_events_document_ref_only_for_documents',
+      // Compared as text: Postgres won't let a migration use a new enum value
+      // in the same transaction that adds it.
+      sql`(${t.action}::text = 'generate_document') = (${t.documentRef} IS NOT NULL) AND (${t.action}::text <> 'generate_document' OR ${t.fromStatus} = ${t.toStatus})`,
+    ),
     check(
       'workflow_events_return_reject_reasoned',
       sql`${t.action} NOT IN ('return', 'reject') OR (${t.reasonCode} IS NOT NULL AND coalesce(length(btrim(${t.comment})), 0) > 0)`,
@@ -376,6 +430,47 @@ export const guidelines = pgTable(
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check('guidelines_has_target', sql`${t.url} IS NOT NULL OR ${t.storageKey} IS NOT NULL`)],
+)
+
+/** One slot on a template's page, and where its value comes from (ticket 17). */
+export interface TemplateField {
+  /** Slot the layout draws, e.g. `officer.name`. */
+  slot: string
+  /**
+   * An allow-listed source (src/server/finance-documents/sources.ts), `const`
+   * for fixed text in `value`, or `hand` for a blank box filled in on paper.
+   */
+  source: string
+  value?: string
+  /** For `hand`: the note printed in the box, e.g. "Isi dari HRMIS". */
+  note?: string
+}
+
+/**
+ * Finance print templates, e.g. the Kew.8 (ticket 17). Versioned and frozen:
+ * a trigger refuses UPDATE, DELETE and TRUNCATE (`0005_document_template_guards.sql`).
+ * The page drawing is code (`layout`); what goes in each slot is data (`fields`).
+ */
+export const documentTemplates = pgTable(
+  'document_templates',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull(),
+    version: integer('version').notNull(),
+    title: text('title').notNull(),
+    /** The official form number, e.g. "Kew. B.-P.a. 16/6". */
+    formRef: text('form_ref').notNull(),
+    /** Which drawing in code renders it, e.g. `kew8-front-v1`. */
+    layout: text('layout').notNull(),
+    fields: jsonb('fields').$type<TemplateField[]>().notNull(),
+    changeReason: text('change_reason').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('document_templates_code_version').on(t.code, t.version),
+    check('document_templates_version_positive', sql`${t.version} > 0`),
+    check('document_templates_code_format', sql`${t.code} ~ '^[a-z][a-z0-9_]{0,39}$'`),
+  ],
 )
 
 /** Outcomes due to HRMIS, JPA or Finance. Exported by hand in version 1 (§2.3). */

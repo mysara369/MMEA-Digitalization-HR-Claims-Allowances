@@ -126,6 +126,7 @@ suite('ticket 1: schema and database guards', () => {
       expect(rows.map((r) => r.table_name)).toEqual([
         'application_documents',
         'applications',
+        'document_templates',
         'guidelines',
         'integration_outbox',
         'notifications',

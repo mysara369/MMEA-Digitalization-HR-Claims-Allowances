@@ -29,6 +29,20 @@
       "when": 1796362643730,
       "tag": "0003_rule_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796848349046,
+      "tag": "0004_finance_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796848349500,
+      "tag": "0005_document_template_guards",
+      "breakpoints": true
     }
   ]
 }
