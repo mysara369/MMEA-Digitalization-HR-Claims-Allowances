@@ -1,6 +1,6 @@
 # Traceability: goal → rule → architecture → screen → ticket → test
 
-Version 0.1 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
+Version 0.2 · 9 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
 Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisions), `ARCHITECTURE.md` (source of truth for the build), the screen mockups (`mockups/eharmony-screens.html`, live at eharmony-mockups.vercel.app), `TICKETS.md` (ticket index, GitHub Issues).
 
 **How to read it.** Each row runs from a goal or KPI in the brief to the rule behind it, the architecture section that builds it, the screen that shows it, the ticket that builds it and the test that proves it. A **blank or "GAP"** cell is a gap: fix it in the docs or log it as an open decision.
@@ -27,8 +27,8 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 | G15 | A documented API for every core resource | API first; same domain services | §2.4, §4 | none (API) | 14 | Done-means via API / undocumented route fails contract test |
 | G16 | Outcomes handed over, never sent | Outbound designed, not wired (BRIEF Out: live integration) | §2.3, §3 Handover exports, §4 `/outbox` | Handover exports: **GAP, no mockup** (§9 item 12) | 9, 13 | Export pack has HRMIS field names / no outbound call |
 | G17 | (b2) and (b1) by configuration, not new code | Eligibility for (b1) open (decision 4) | §6 | Services and guidelines | 15 | b2 submit → Paid with no `src/server` change / above cap refused |
-| G18 | Resignation (d): agency-side checklist and handover only | Decisions 1, 17 | §9 item 6 | Services (listed, closed) | 16 | n/a: paper decision |
-| G19 | Sick leave (c) and pension (e) deferred | Decisions 1, 2 | §9 item 6 | Services (listed, closed) | none, deferred | n/a |
+| G18 | Resignation (d) deferred (was: agency-side design on paper) | Decisions 1, 17 (9 Dec 2026) | §9 item 6 | Services (listed, closed: Deferred) | none; 16 closed as out of scope | `tests/ticket-05-services.test.ts` (closed services listed, start refused) |
+| G19 | Sick leave (c) and pension (e) deferred | Decisions 1, 2 | §9 item 6 | Services (listed, closed: Deferred) | none, deferred | `tests/ticket-05-services.test.ts` (closed services listed, start refused) |
 | G20 | Safe sign-in | Generic errors; rate limits (book 4.4); session re-checked against `users` and `role_assignments` on every request | §3 Sign in (how sign-in works), §4 `/api/auth/*`, `GET /api/v1/me`, §5 `users`, `role_assignments`, `rate_limit_bucket`, §7 Neon Auth | Sign in; role home pages (placeholders until their tickets) | 3 | `tests/ticket-03-auth.test.ts` (each test account signs in and lands on its role's home / wrong password, unknown, deactivated, unlinked and role-less accounts get the same message; 6th attempt per account and 101st per address get 429; API over 120 a minute gets 429; applicant, management, auditor and admin get 403 on `GET /queue`; forged or expired cookie gets 401; role removal applies on the next request) |
 | G21 | Every merge deploys; synthetic data only in every environment | Production gate; deploys by Aisya; no secret in a `VITE_` variable | §4 (`/health`), §8, §10 | Health page (`/health`), not in mockup: an ops page, not a user screen | 0 | `tests/ticket-00-health.test.ts` (pilot build shows version / unreachable DB reported without leaking) · `tests/ticket-00-vite-secrets.test.ts` (secret-looking `VITE_` fails) · manual: PR preview URL, merge → pilot `/health`, failing check blocks merge (`docs/DEPLOY.md`) |
 
@@ -78,6 +78,7 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 8. Control tags were on the rule version, but the mockup tags each checklist item. Moved to per item (§5).
 9. The aligned ticket list had no place for ceremonial attire (b1), which the brief builds third. Folded into ticket 15, gated on decision 4.
 10. The brief still listed sick leave, resignation and pension for build. Updated to the 3 Dec interim decision: resignation designed on paper (ticket 16), the other two deferred.
+11. 9 Dec 2026: the pilot is narrowed to three claims and allowances (a, b2, b1) because of the capstone's time limit. Resignation (d) joins sick leave (c) and pension (e) as deferred, not rejected; ticket 16 is closed as out of scope. Decision 17 (capstone framing) is settled the same way.
 
 **Still open (need a decision or later work)**
 - Decision 15: separation of duties between verifier and approver. Confirm with HR and audit. Until then it is the versioned setting `separate_verifier_approver`, on in version 1 (ticket 4).
@@ -85,6 +86,5 @@ Reads with: `BRIEF.md` (goals and KPIs), `PILOT-REFERENCE.md` (rules and decisio
 - Overseas treatment (Borang 3/09) is seeded as its own pre-approval service ending at the hand-over to JPA (ARCHITECTURE §9 item 17). The services page (ticket 5) lists it; the hand-over record is ticket 13.
 - Rule publishes in the audit trail: ticket 11 must list them from `service_rule_versions` (ARCHITECTURE §9 item 16).
 - Decision 16: return reason codes. Confirm with RC HR verifiers.
-- Decision 17: capstone framing of "5 HR services" now that three are built and one is designed on paper.
 - Mockups: add the Handover exports screen and the dashboard's pilot evidence panel (G12, G13, G16) before tickets 11 and 13.
 - Accessibility survey: runs with UAT, outside the system (ARCHITECTURE §9 item 11).

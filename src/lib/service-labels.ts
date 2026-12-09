@@ -82,5 +82,5 @@ export function formatDate(iso: string): string {
 export const AVAILABILITY_LABELS = {
   open: 'Open',
   rules_pending: 'Rules not published',
-  scope_pending: 'Scope pending',
+  scope_pending: 'Deferred',
 } as const

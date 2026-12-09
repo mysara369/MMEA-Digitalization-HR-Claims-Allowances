@@ -20,8 +20,8 @@ Index of the build tickets. Each is a GitHub Issue that names the ARCHITECTURE s
 | 13 | Handover export | §2 (outbound designed, not wired), §3 (Handover exports), §4 (`/outbox`) | #15 |
 | 14 | Public API and spec | §2 (API first), §4 | #16 |
 | 15 | Warm clothing and ceremonial attire through settings only | §6 (configuration, not new code) | #17 |
-| 16 | Resignation scope decision (agency side only, no code) | ARCHITECTURE §9 item 6; PILOT-REFERENCE §4 decisions 1, 17 | #18 |
+| ~~16~~ | ~~Resignation scope decision (agency side only, no code)~~ **Out of scope, closed 9 Dec 2026** | ARCHITECTURE §9 item 6; PILOT-REFERENCE §4 decisions 1, 17 | #18 |
 
 Folded in: rate limits in 3; private storage and signed links in 6; row lock, self-approval block and separation of duties in 8; ceremonial attire (b1) in 15, after decision 4.
 
-Deferred, no ticket: sick leave (c) and pension (e) (PILOT-REFERENCE §4, decisions 1 and 2).
+Deferred, no ticket: sick leave (c), resignation (d) and pension (e). On 9 Dec 2026 the pilot was narrowed to three claims and allowances (a, b2, b1) because of the capstone's time limit. They are deferred, not rejected: each can come back as configuration after one measured pilot cycle (PILOT-REFERENCE §4, decisions 1, 2 and 17).

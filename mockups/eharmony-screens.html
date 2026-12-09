@@ -266,9 +266,9 @@ function services(){S.cur=S.cur&&['verifier','approver','finance'].includes(S.cu
   {c:'a',n:'Medical expenses claim',bm:'Tuntutan bayaran balik perubatan',st:'Open',ref:'PK-2024/20',open:1},
   {c:'b2',n:'Warm clothing allowance',bm:'Elaun pakaian panas',st:'Open',ref:'PK-2024/19'},
   {c:'b1',n:'Ceremonial attire allowance',bm:'Elaun pakaian istiadat',st:'Open',ref:'PK-2024/18',note:'Eligibility under review after the JPA letter of 6 Aug 2026.'},
-  {c:'c',n:'Extended sick leave',bm:'Cuti sakit lanjutan',st:'Scope pending'},
-  {c:'d',n:'Resignation',bm:'Peletakan jawatan',st:'Scope pending'},
-  {c:'e',n:'Pension file handover',bm:'Persaraan',st:'Scope pending'}];
+  {c:'c',n:'Extended sick leave',bm:'Cuti sakit lanjutan',st:'Deferred'},
+  {c:'d',n:'Resignation',bm:'Peletakan jawatan',st:'Deferred'},
+  {c:'e',n:'Pension file handover',bm:'Persaraan',st:'Deferred'}];
  return phone('Services',`<div class="pad"><p class="sub">Read the rules and checklist before you start, so your first submission is complete.</p>
  <input type="search" id="svcq" placeholder="Search services" aria-label="Search services" style="margin-bottom:14px">
  ${sv.map(s=>s.st!=='Open'?`<div class="svc" style="opacity:.6"><div style="padding:14px" class="row"><div class="sp"><b>${s.n}</b><div class="small">${s.bm}</div></div><span class="pill p-mute">${s.st}</span></div></div>`:
