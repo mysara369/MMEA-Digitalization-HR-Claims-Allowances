@@ -140,7 +140,7 @@ dbSuite('ticket 5: services and guidelines on Postgres', () => {
       expect(a.guidelines.map((g) => g.title)).toEqual(MEDICAL_GUIDELINES.map((g) => g.title))
     })
 
-    it('lists open services first, then c, d and e as scope pending; b2 and b1 wait for ticket 15', async () => {
+    it('lists open services first, then c, d and e as deferred (closed); b2 and b1 wait for ticket 15', async () => {
       const all = await listServices(db)
       expect(all.slice(0, 2).map((s) => s.code)).toEqual(['a', 'a-overseas'])
       const overseas = all.find((s) => s.code === 'a-overseas')!
