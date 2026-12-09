@@ -19,10 +19,12 @@ So eHARMONY prints the Kew.8 for HR, pre-filled from the verified and approved a
 |---|---|---|---|
 | (b2) Warm clothing allowance | **Yes** | BSM-CP-PK-2026/19 step 5: "PSM prepares the Kew.8" | Kew.8 (this design) |
 | (b1) Ceremonial attire | **Yes** | BSM-CP-PK-2026/18 step 3: "PSM prepares and submits the Kew.8" | Kew.8 (this design) |
-| (a) Medical claim (1/09, 2/09) | **No, per the internal process** | BSM-CP-PK-2026/20 step 5: PSM sends the *approval* to the PTJ finance manager for payment | The approval itself. If Finance wants a printed cover sheet, it's a second template on the same mechanism (§4), not a Kew.8 |
+| (a) Medical claim (1/09, 2/09) | **Yes** (decided by Camai, 9 Dec 2026) | MMEA practice: Finance pays on a Kew.8 together with the officer's forms and supporting documents. BSM-CP-PK-2026/20 step 5 ("PSM sends the approval to the PTJ finance manager for payment") doesn't name the Kew.8, so cite the JANM requirement in `circular_ref` (Q6) | **Finance pack** (§4a): Kew.8 + the submitted Borang 1/09 or 2/09 + the receipts and other supporting documents Finance may see |
 | (a-overseas) Borang 3/09 | No | Ends at hand-over to JPA | Nothing to Finance |
 
-**Challenge to the original ask.** The ask was "for each type of claim and allowance". A Kew.8 records a change in *pendapatan* (pay and allowances). A medical reimbursement is paid by voucher against the approval, and MMEA's own medical process doesn't mention a Kew.8. Printing one for medical claims would add paper that the process doesn't ask for and put a medical claim onto a pay record. **Proposed: Kew.8 for b2 and b1 only; confirm with PSM and the PTJ finance unit (open question Q1).**
+All three paid services (a, b2, b1) print a Kew.8. b2 and b1 send the Kew.8 alone; (a) sends it as the cover of a Finance pack.
+
+**Medical privacy in the pack.** Ticket 9 already says Finance sees amounts and receipts but not medical reports. The pack therefore includes only the documents whose sensitivity the pinned rule version lets Finance open. Receipts, the claim form and the approval go in; a clinical or specialist report (sensitivity `medical`) stays out unless a rule version says Finance may open it. If Finance in fact needs the clinical report to pay (Q1), that's a rule-version change, not code, and needs HR and audit to agree because it widens who sees medical data.
 
 ## 3. Field mapping: Kew. B.-P.a. 16/6, front page
 
@@ -49,7 +51,7 @@ Source key: **Claim** = the verified application in eHARMONY. **Ref** = the read
 
 | Kew.8 column | Source | eHARMONY field | Notes |
 |---|---|---|---|
-| Butir-butir Perubahan | Config + Claim | Rule version `finance_documents[].change_label`, e.g. "Elaun-elaun: Bantuan Pakaian Panas (bayaran sekali)" | Falls under **Elaun-elaun → "Semua jenis elaun"** in the form's Panduan. Label comes from the rule version so a circular change needs no code |
+| Butir-butir Perubahan | Config + Claim | Rule version `finance_documents[].change_label`, e.g. "Elaun-elaun: Bantuan Pakaian Panas (bayaran sekali)" or "Bayaran balik perubatan (Borang 2/09)" | Allowances fall under **Elaun-elaun → "Semua jenis elaun"** in the form's Panduan. The medical wording is for PSM to confirm (Q2). Label comes from the rule version so a circular change needs no code. Never the diagnosis, treatment or patient's condition |
 | Tarikh | Claim | Approval date: `workflow_events.created_at` of the `approve` event (Malaysian date) | Or the effective date the KP's approval states, if different (Q3) |
 | Gaji Bulanan | **HRMIS-only** | none | Basic pay is not stored. Left for hand entry or "—" for a one-off allowance (Q2) |
 | Catatan | Claim | `applications.approved_sen` formatted as RM, plus the eHARMONY reference | e.g. "Bayaran sekali RM1,000.00. Rujukan eHARMONY: APP-…" Amount always from `approved_sen`, never the claimed amount |
@@ -77,12 +79,20 @@ So other documents Finance needs on paper can reuse it:
 3. **Rendering on the server, on demand.** `GET /api/v1/applications/{id}/documents/finance/{templateCode}.pdf`. Role and scope check (§3), ownership/assignment check, status check (`from_status` or later), then the PDF is drawn from the pinned rule version, the template version and the data. Proposed library: `pdf-lib` (pure TypeScript, no headless browser, runs on Vercel and on premise). The applicant can't print it; medical sensitivity never applies because only the listed sources are readable.
 4. **The PDF isn't stored.** It's rebuilt from frozen data (pinned rule version, frozen template version, append-only events, `approved_sen`), so the same application gives the same content every time. That's why this design **doesn't depend on ticket 6's storage choice**.
 
+## 4a. Finance pack (medical claims)
+
+For (a), "Print for Finance" gives **one PDF**: the Kew.8 first, then the officer's submitted Borang 1/09 or 2/09 and the supporting documents, in checklist order. The rule version's `finance_documents` entry says which checklist items to append (`attach: ['claim_form', 'receipts', …]`); the renderer also drops any item whose sensitivity Finance can't open, so a wrong setting can't leak a medical report.
+
+- Uploaded PDFs are appended page by page; photos (JPG/PNG) are placed one per page. The files are read through ticket 6's storage adapter on the server; nothing new is stored.
+- The pack is a print, not a copy of record: the originals stay in private storage, and the pack's hash and the list of document ids it included go in the audit event.
+- This makes ticket 17 depend on ticket 6 being built (it reads uploaded files) but **not on which storage provider ticket 6 chooses**.
+
 ## 5. Audit trail
 
 Every generation is an audit event, written before the PDF is returned:
 
 - New `workflow_action` value **`generate_document`**: `from_status` = `to_status` (it's not a transition, so the engine and TAT views ignore it), actor, role, channel, timestamp.
-- New nullable column on `workflow_events`, **`document_ref`**: `kew8@v1#sha256:…`, the template, its version and a hash of the PDF bytes. If a paper Kew.8 is ever disputed, HR can regenerate it and compare the hash.
+- New nullable column on `workflow_events`, **`document_ref`**: `kew8@v1#sha256:…`, the template, its version and a hash of the PDF bytes. For a Finance pack it also lists the ids of the documents included. If a paper Kew.8 is ever disputed, HR can regenerate it and compare the hash.
 - A reprint is a new event, so the auditor sees every print, by whom and when. No limit on reprints in the pilot; the trail shows them.
 - Both changes are additive (one migration: `ALTER TYPE … ADD VALUE`, `ADD COLUMN`). The append-only trigger is unchanged.
 
@@ -100,22 +110,23 @@ Camai asked for a digital signature by the HR verifier. Three things shape it:
 
 ## 6. Where it fits, and what it changes
 
-**Route for b2 and b1** (settles ARCHITECTURE §9 item 18): PTJ/PSM verify → CP verify → KP approve → **Sent to Finance** (HR prints the Kew.8 here, gets it signed and sends it on) → Finance `mark_paid` → Paid. The service-book record goes to `integration_outbox` for HRMIS (ticket 13). So b2 and b1 keep `mark_paid` as the last step, and the Kew.8 is a print at the Finance step, not a separate hand-over step.
+**Route for a, b2 and b1** (settles ARCHITECTURE §9 item 18): PTJ/PSM verify → CP verify → KP approve → **Sent to Finance** (HR prints the Kew.8, or the Finance pack for medical, gets it signed and sends it on) → Finance `mark_paid` → Paid. The service-book record goes to `integration_outbox` for HRMIS (ticket 13). So b2 and b1 keep `mark_paid` as the last step, and the Kew.8 is a print at the Finance step, not a separate hand-over step.
 
 | Ticket | Change |
 |---|---|
 | **17 (new): Finance print documents (Kew.8)** | Builds §4 and §5 above. After ticket 9, before 13 |
-| 6 Submit, uploads | **No change.** The Kew.8 isn't stored, so the storage decision isn't blocked. Only if Finance or audit needs the *signed* Kew.8 kept in eHARMONY (Q5) does it become a document type uploaded at the Finance step, using ticket 6's private storage |
+| 6 Submit, uploads | **No change to scope.** The Kew.8 isn't stored, so the storage decision isn't blocked. The medical Finance pack reads uploaded files through ticket 6's storage adapter, so ticket 17 is built after 6 (it already is, after 9). Only if Finance or audit needs the *signed* Kew.8 kept in eHARMONY (Q5) does it become a document type uploaded at the Finance step, using ticket 6's private storage |
 | 9 Finance marks paid | No code change. The Finance step's screen gets the "Print Kew.8" button from ticket 17 |
 | 13 Handover export | Reuses ticket 17's PDF renderer for its PDF pack |
 | 15 b2 and b1 by settings | Their rule versions include the `finance_documents` entry. Still settings only, once ticket 17 exists |
+| 4 Medical rules | A new published rule version for (a) adds the `finance_documents` entry (Kew.8 + pack). Settings only, through `publishRuleVersion()` |
 
 **HRMIS-only fields.** Pay number and monthly salary are exactly what the brief keeps out (no salary data; HRMIS owns it). In the pilot they print as marked blank boxes and HR copies them from HRMIS. Reading them on demand through the adapter at print time is possible later, but it adds salary to what eHARMONY reads, so it needs ICT and data-governance approval first and a row in `docs/data-dictionary.md`.
 
 ## 7. Open questions for Camai (and PSM / PTJ finance)
 
-- **Q1.** Medical claims (a): confirm Finance pays from the approval and doesn't need a Kew.8.
-- **Q2.** For a one-off allowance, how does PSM fill "Gaji Bulanan" today: basic pay, the allowance amount, or blank? A redacted or synthetic filled example would settle the layout.
+- **Q1.** Medical claims (a): **answered 9 Dec 2026, a Kew.8 is needed, with the forms and supporting documents.** Still to confirm: does Finance need the clinical or specialist report, or only the claim form, receipts and approval?
+- **Q2.** For a one-off allowance or a medical reimbursement, how does PSM fill "Butir-butir Perubahan" and "Gaji Bulanan" today: basic pay, the amount, or blank? A redacted or synthetic filled example would settle the layout.
 - **Q3.** Which date goes under "Tarikh": the KP approval date or an effective date in the approval?
 - **Q4.** Is the inner page (Seksyen A–C) filled for allowances? If yes, a clear scan of a blank one is needed.
 - **Q5.** Does Finance or audit need the signed Kew.8 scanned back into eHARMONY? If yes, it uses ticket 6 storage.
