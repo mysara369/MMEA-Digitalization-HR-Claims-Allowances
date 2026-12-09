@@ -86,6 +86,14 @@ const routeStep = z
     }
   })
 
+const financeDocument = z.strictObject({
+  template: key,
+  fromStatus: z.enum(['pending_approval', 'sent_to_finance', 'completed']),
+  roles: z.array(z.enum(['verifier', 'approver', 'finance'])).min(1).max(3),
+  changeLabel: z.string().trim().min(1).max(200),
+  attach: z.array(key).max(20).default([]),
+})
+
 export const ruleVersionInput = z
   .strictObject({
     checklist: z.array(checklistItem).min(1),
@@ -95,6 +103,8 @@ export const ruleVersionInput = z
     circularRef: z.string().trim().min(1).max(500).nullable(),
     documentAccess: z.partialRecord(z.enum(schema.documentSensitivity.enumValues), z.array(z.enum(STEP_ROLES)).max(STEP_ROLES.length)),
     returnReasonCodes: z.array(reasonCode),
+    /** Print documents for Finance, e.g. the Kew.8 (ticket 17). */
+    financeDocuments: z.array(financeDocument).max(5).default([]),
     separateVerifierApprover: z.boolean(),
     effectiveFrom: isoDate,
     changeReason: z.string().trim().min(1).max(1000),
@@ -108,6 +118,13 @@ export const ruleVersionInput = z
     if (new Set(codes).size !== codes.length) ctx.addIssue({ code: 'custom', path: ['returnReasonCodes'], message: 'Reason codes must be unique' })
     const usesReasons = r.steps.some((s) => s.allowedActions.some((a) => (BACK_ACTIONS as readonly string[]).includes(a)))
     if (usesReasons && codes.length === 0) ctx.addIssue({ code: 'custom', path: ['returnReasonCodes'], message: 'A route with return or reject needs reason codes' })
+    const templates = r.financeDocuments.map((d) => d.template)
+    if (new Set(templates).size !== templates.length) ctx.addIssue({ code: 'custom', path: ['financeDocuments'], message: 'A template is listed twice' })
+    for (const d of r.financeDocuments) {
+      for (const k of d.attach) {
+        if (!keys.includes(k)) ctx.addIssue({ code: 'custom', path: ['financeDocuments'], message: `Attached item ${k} is not on the checklist` })
+      }
+    }
     for (const sensitivity of new Set(r.checklist.map((i) => i.sensitivity))) {
       if (!r.documentAccess[sensitivity]?.length) {
         ctx.addIssue({ code: 'custom', path: ['documentAccess'], message: `Say which roles may open ${sensitivity} documents` })
@@ -241,6 +258,7 @@ export async function publishRuleVersion(
         circularRef: r.circularRef,
         documentAccess: r.documentAccess,
         returnReasonCodes: r.returnReasonCodes,
+        financeDocuments: r.financeDocuments,
         separateVerifierApprover: r.separateVerifierApprover,
         effectiveFrom: r.effectiveFrom,
         changeReason: r.changeReason,
