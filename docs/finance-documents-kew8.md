@@ -96,7 +96,7 @@ Every generation is an audit event, written before the PDF is returned:
 - A reprint is a new event, so the auditor sees every print, by whom and when. No limit on reprints in the pilot; the trail shows them.
 - Both changes are additive (one migration: `ALTER TYPE … ADD VALUE`, `ADD COLUMN`). The append-only trigger is unchanged.
 
-## 5a. HR verifier's signature (proposed: electronic attestation now, GPKI later)
+## 5a. HR verifier's signature (decided: electronic attestation now, GPKI later)
 
 Camai asked for a digital signature by the HR verifier. Three things shape it:
 
@@ -104,7 +104,7 @@ Camai asked for a digital signature by the HR verifier. Three things shape it:
 2. **A legally recognised digital signature in government is GPKI** (Government Public Key Infrastructure, run by Jabatan Digital Negara, under the Digital Signature Act 1997). Each signer needs a GPKI certificate (token or soft cert) and the system needs ICT approval to integrate with it. BRIEF keeps "legally binding digital signature" Out until JPA, JANM and audit rule on it (decision 11).
 3. **A scanned signature image** looks like a signature but anyone with the file can copy it. It isn't a digital signature and audit is likely to question it.
 
-**Proposed for version 1:** an *electronic attestation* block, "Disemak dan disahkan oleh (eHARMONY)", printed from the verifier's `verify` event: name, role, RC, date and time, the eHARMONY reference and the `document_ref` hash, with the line "Pengesahan elektronik eHARMONY. Bukan tandatangan digital di bawah Akta Tandatangan Digital 1997." The Ketua Jabatan still signs and stamps by hand. This needs no new approval, is backed by the append-only audit trail, and is honest about what it is.
+**Decided by Camai, 9 Dec 2026, for version 1:** an *electronic attestation* block, "Disemak dan disahkan oleh (eHARMONY)", printed from the verifier's `verify` event: name, role, RC, date and time, the eHARMONY reference and the `document_ref` hash, with the line "Pengesahan elektronik eHARMONY. Bukan tandatangan digital di bawah Akta Tandatangan Digital 1997." The Ketua Jabatan still signs and stamps by hand. This needs no new approval, is backed by the append-only audit trail, and is honest about what it is.
 
 **Later, after decision 11:** the same template gets a GPKI signing step (the PDF is signed with the verifier's or Ketua Jabatan's GPKI certificate, and the signed PDF is stored, which then does depend on ticket 6's storage). The template mechanism doesn't change.
 
@@ -130,5 +130,5 @@ Camai asked for a digital signature by the HR verifier. Three things shape it:
 - **Q3.** Which date goes under "Tarikh": the KP approval date or an effective date in the approval?
 - **Q4.** Is the inner page (Seksyen A–C) filled for allowances? If yes, a clear scan of a blank one is needed.
 - **Q5.** Does Finance or audit need the signed Kew.8 scanned back into eHARMONY? If yes, it uses ticket 6 storage.
-- **Q7.** Signature: confirm the electronic attestation for version 1 and ask JANM whether a GPKI-signed Kew.8 would replace the wet signature (feeds decision 11).
+- **Q7.** Signature: **electronic attestation chosen for version 1 (9 Dec 2026).** Still to ask JANM whether a GPKI-signed Kew.8 would replace the wet signature (feeds decision 11).
 - **Q6.** The JANM circular number that requires the Kew.8, to cite in `form_ref` and `circular_ref`.
