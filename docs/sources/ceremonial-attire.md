@@ -37,7 +37,9 @@ The service covers three allowances. Each is a reimbursement against a receipt.
 
 ## Open points for ticket 15
 
-1. **Eligibility (decision 4).** The agency documents disagree on which ranks are eligible for ceremonial attire at MMEA. HR must confirm which applies before b1's rule version is written. Details are in the private project files.
+1. **Eligibility (decision 4): decided 9 Dec 2026.** The agency documents disagree on which ranks are eligible at MMEA. Camai decided that eligible ranks and rates follow **APMM circular APMM.BEK.300-1/46/10 Jld.2 (03) of 12 Oct 2023**. The ranks and rates by rank are kept in the private project files, and MMEA's rank table is still to come.
+   - **Residual risk.** A later JPA letter (6 Aug 2024) reads differently. Before go-live, HR should keep a written basis for following the APMM circular, so an audit can see why.
+   - **Public repo.** Ticket 15 will put the rates by rank into the b1 rule version. If that seed sits in this public repo, the rates become public. Either agree that's acceptable, or load b1's rule values from a private source (for example, through the rules admin, ticket 12) instead of the committed seed.
 2. **Several allowances in one service.** One form covers ceremonial dress, an MMEA-specific item, black tie, and attending a ceremony (officer and spouse). Each has its own rate and conditions. Today's rule version has a single `entitlementCapSen`. Ticket 15 must pick one of two options:
    - one service per allowance, or
    - a design change for per-type rates (ARCHITECTURE §5).
