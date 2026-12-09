@@ -65,12 +65,27 @@ Sign-in is off (the page says "not available") until both settings below exist.
 
 **Rate limits** live in `rate_limit_bucket` (ARCHITECTURE §5). To unlock an account during testing, wait 15 minutes; on a development branch you may also `DELETE FROM rate_limit_bucket WHERE key LIKE 'signin:%'` (counters only, no audit data).
 
+## Document storage (ticket 6)
+
+Uploaded documents go to a **private Vercel Blob store in Singapore** (decision of 9 Dec 2026, ARCHITECTURE §7). Until it is connected, uploads and document links on Vercel answer "not available" (503); nothing is stored anywhere else.
+
+**One-time setup (Aisya, in Vercel):**
+1. Project `eharmony-pilot` → Storage → Create → Blob. Set access to **Private** and region to **Singapore (sin1)**. Name it `eharmony-documents-pilot`.
+2. Connect it to the project for **Production** only. Vercel adds `BLOB_STORE_ID`; on Vercel the app authenticates with the deployment's short-lived OIDC token, so no read-write token is needed. If Vercel also adds `BLOB_READ_WRITE_TOKEN`, keep it Sensitive and never copy it anywhere else.
+3. For previews, create a second private store (`eharmony-documents-preview`, Singapore) and connect it to **Preview** only, so preview uploads never sit with pilot files.
+4. Redeploy, sign in as `syn-0001@eharmony.test` on a phone, submit a medical claim with a synthetic PDF, and check that the verifier can open the medical document and Finance can't.
+
+**Rules:** synthetic files only (the repository and pilot are public-facing); never make the store public; never put a document URL or link in a log, ticket or chat. Real documents (TERHAD, medical) need hosting MMEA ICT approves (decision 8) and a retention rule (decision 12).
+
+**Local development:** without a Blob store, `createDocumentStore()` uses an in-memory test store (files are lost when the dev server stops) and serves links from `/api/local-files`, which answers 404 on Vercel and in production builds.
+
 ## Pilot database log
 
 | Date | Change | How | Rehearsed on |
 |---|---|---|---|
 | 4 Dec 2026 | Migrations `0000_schema`, `0001_guards` applied to `main`; `eharmony_web` created and granted `eharmony_app` | Each file's statements in one transaction through the Neon SQL API, with the matching `drizzle.__drizzle_migrations` rows (same hash `drizzle-kit migrate` writes), so `npm run db:migrate` sees both as applied. `main` was empty, so no backup was needed | `rehearsal-ticket-1` (14 tables, 3 triggers, app role can't UPDATE/DELETE `workflow_events`) |
 | 9 Dec 2026 | Neon Auth turned on for `main` (database `eharmony`, Better Auth); trusted domain `https://eharmony-pilot-camai.vercel.app`; 9 test accounts `syn-0001@eharmony.test` … `syn-0601@eharmony.test` created with one shared password (held by Aisya); `users.auth_subject` set on the 9 `SYN-` users (only where it was empty); public sign-up then turned off | Accounts created through the Neon Auth API (`neonAuthSubject` in `src/server/auth/test-accounts.ts`), `auth_subject` set with one `UPDATE` through the Neon SQL API (the agent's container can't reach Postgres directly, so the link script's two halves ran separately). Nothing deleted. Undo: `UPDATE users SET auth_subject = NULL WHERE service_no LIKE 'SYN-%'` and turn Neon Auth off | `dev-ticket-3-sign-in`: all 7 roles signed in through real Neon Auth and landed on their home pages; wrong password and unknown account got the same message |
+| 9 Dec 2026 | Migration `0004_application_form_and_document_removal` applied to `main` before merging ticket 6 (Camai approved in the ticket 6 thread). Restore point: branch `restore-point-before-ticket-6`. `main` had 0 applications and 0 documents, so no rows were touched. `preview` is not migrated: it is still at `0001` (it also lacks ticket 4's `0002`, `0003`), so applications pages on previews fail until it is brought up to date | Additive only: `applications.form_data` (jsonb, default `{}`) and `application_documents.removed_at`; `REVOKE DELETE, TRUNCATE ON application_documents FROM eharmony_app`; trigger `application_documents_guard` (a document's record can't be changed, except removing it once and tightening it to medical). No row is changed or lost. Undo: drop the trigger and its function, drop the two columns, and `GRANT DELETE ON application_documents TO eharmony_app`. Applied through the Neon SQL API in one transaction with its `drizzle.__drizzle_migrations` row (hash `4f86a638…`) | `dev-ticket-6-submit`: both columns and the trigger present, 0 applications before and after. On `main` after applying: 5 rows in `drizzle.__drizzle_migrations`, both columns, the trigger, and `eharmony_app` has no DELETE on `application_documents` |
 
 As of 9 Dec 2026 `main` also holds the synthetic seed (9 users, 9 role assignments) and ticket 4's migrations (4 in `drizzle.__drizzle_migrations`); those were applied outside this log.
 

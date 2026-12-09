@@ -66,7 +66,7 @@ export function clientAddress(request: Request): string | null {
  * Refuses cross-site posts (login CSRF). Browsers send Origin on POST, and
  * Sec-Fetch-Site where supported; either one saying "another site" refuses.
  */
-function sameOrigin(request: Request): boolean {
+export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin')
   if (origin !== null && origin !== new URL(request.url).origin) return false
   const site = request.headers.get('sec-fetch-site')

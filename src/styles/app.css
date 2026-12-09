@@ -46,3 +46,31 @@ a { color: #0b5cad; }
 .chk li:last-child, .guides li:last-child { border-bottom: 0; }
 .tag { display: inline-block; margin-left: 0.4rem; font-size: 0.75rem; font-weight: 600; color: #8f5200; border: 1px solid #e8c766; border-radius: 4px; padding: 0 0.3rem; }
 .route { margin: 0; padding-left: 1.3rem; }
+/* My applications and New application (ticket 6), after the mockup. Phone first. */
+.h2 { font-size: 1.1rem; margin: 1rem 0 0.25rem; color: #0b3a6e; }
+.btn { display: inline-block; font: inherit; font-weight: 600; padding: 0.7rem 1rem; border: 1px solid #0b5cad; border-radius: 6px; background: #fff; color: #0b5cad; cursor: pointer; text-decoration: none; }
+.btn-go { background: #0b5cad; color: #fff; }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.apps { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.apps li { background: #fff; border: 1px solid #dde2e8; border-radius: 8px; padding: 0.75rem 1rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.apps li .small-note { flex-basis: 100%; }
+.app-form fieldset.q { border: 1px solid #dde2e8; border-radius: 8px; background: #fff; padding: 0.5rem 0.9rem 0.75rem; margin: 0; }
+.app-form legend { font-weight: 600; padding: 0 0.25rem; }
+.app-form label.opt { display: flex; align-items: center; gap: 0.6rem; font-weight: 400; padding: 0.45rem 0; min-height: 2.25rem; }
+.app-form label.opt input { width: 1.2rem; height: 1.2rem; }
+.app-form select { font: inherit; padding: 0.65rem; border: 1px solid #b8c1cc; border-radius: 6px; background: #fff; }
+.upload-list li { display: grid; gap: 0.35rem; padding: 0.6rem 0; }
+.item-missing { color: #8f5200; }
+.file-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.link-btn { background: none; border: 0; padding: 0.3rem 0; color: #0b5cad; font: inherit; text-decoration: underline; cursor: pointer; }
+.file-pick { display: inline-flex !important; align-items: center; gap: 0.5rem; width: fit-content; font-weight: 600 !important; color: #0b5cad; border: 1px dashed #0b5cad; border-radius: 6px; padding: 0.55rem 0.8rem; cursor: pointer; }
+.file-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.warnbox { border: 1px solid #e8c766; background: #fff8e5; border-radius: 6px; padding: 0.6rem 0.75rem; }
+.checkbox-ok { border: 1px solid #8cc79d; background: #eef8f0; border-radius: 6px; padding: 0.6rem 0.75rem; }
+.sticky-actions { position: sticky; bottom: 0; display: flex; gap: 0.75rem; background: #f6f7f9; padding: 0.75rem 0; border-top: 1px solid #dde2e8; }
+.sticky-actions .btn { flex: 1; }
+/* The .form button style is for single-action forms; the application form has several kinds. */
+.app-form .btn { background: #fff; color: #0b5cad; border: 1px solid #0b5cad; }
+.app-form .btn-go { background: #0b5cad; color: #fff; }
+.app-form .link-btn { background: none; border: 0; padding: 0.3rem 0; color: #0b5cad; font-weight: 400; }
+.app-form .kv dd { word-break: normal; }
