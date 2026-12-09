@@ -26,6 +26,7 @@ import { Route as ApiV1QueueRouteImport } from './routes/api/v1/queue'
 import { Route as MockHrmisV1SplatRouteImport } from './routes/mock-hrmis/v1/$'
 import { Route as ApiV1ServicesIndexRouteImport } from './routes/api/v1/services/index'
 import { Route as ApiV1ServicesIdRouteImport } from './routes/api/v1/services/$id'
+import { Route as ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRouteImport } from './routes/api/v1/applications/$id/finance-documents/$templateCode'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -112,6 +113,12 @@ const ApiV1ServicesIdRoute = ApiV1ServicesIdRouteImport.update({
   path: '/api/v1/services/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute =
+  ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRouteImport.update({
+    id: '/api/v1/applications/$id/finance-documents/$templateCode',
+    path: '/api/v1/applications/$id/finance-documents/$templateCode',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/finance-documents/$templateCode': typeof ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -150,6 +158,7 @@ export interface FileRoutesByTo {
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/services': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/finance-documents/$templateCode': typeof ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -170,6 +179,7 @@ export interface FileRoutesById {
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/finance-documents/$templateCode': typeof ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/mock-hrmis/v1/$'
     | '/api/v1/services/$id'
     | '/api/v1/services/'
+    | '/api/v1/applications/$id/finance-documents/$templateCode'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -210,6 +221,7 @@ export interface FileRouteTypes {
     | '/mock-hrmis/v1/$'
     | '/api/v1/services/$id'
     | '/api/v1/services'
+    | '/api/v1/applications/$id/finance-documents/$templateCode'
   id:
     | '__root__'
     | '/'
@@ -229,6 +241,7 @@ export interface FileRouteTypes {
     | '/mock-hrmis/v1/$'
     | '/api/v1/services/$id'
     | '/api/v1/services/'
+    | '/api/v1/applications/$id/finance-documents/$templateCode'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -249,6 +262,7 @@ export interface RootRouteChildren {
   MockHrmisV1SplatRoute: typeof MockHrmisV1SplatRoute
   ApiV1ServicesIdRoute: typeof ApiV1ServicesIdRoute
   ApiV1ServicesIndexRoute: typeof ApiV1ServicesIndexRoute
+  ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute: typeof ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -372,6 +386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ServicesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/applications/$id/finance-documents/$templateCode': {
+      id: '/api/v1/applications/$id/finance-documents/$templateCode'
+      path: '/api/v1/applications/$id/finance-documents/$templateCode'
+      fullPath: '/api/v1/applications/$id/finance-documents/$templateCode'
+      preLoaderRoute: typeof ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -393,6 +414,8 @@ const rootRouteChildren: RootRouteChildren = {
   MockHrmisV1SplatRoute: MockHrmisV1SplatRoute,
   ApiV1ServicesIdRoute: ApiV1ServicesIdRoute,
   ApiV1ServicesIndexRoute: ApiV1ServicesIndexRoute,
+  ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute:
+    ApiV1ApplicationsIdFinanceDocumentsTemplateCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
