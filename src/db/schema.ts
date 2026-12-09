@@ -265,6 +265,12 @@ export const applications = pgTable(
     currentStep: smallint('current_step'),
     claimedSen: bigint('claimed_sen', { mode: 'number' }).notNull().default(0),
     approvedSen: bigint('approved_sen', { mode: 'number' }),
+    /**
+     * The applicant's answers that checklist conditions read (e.g. `claim_form`,
+     * `patient_relationship`), plus the patient's name as submitted (§2.2).
+     * Flat string values only, validated on the server against the rule version (ticket 6).
+     */
+    formData: jsonb('form_data').$type<Record<string, string>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
   },
@@ -299,6 +305,12 @@ export const applicationDocuments = pgTable(
       .notNull()
       .references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /**
+     * Set when the applicant removes the file from a Draft or Returned
+     * application. The row and the stored file stay (retention: decision 12);
+     * a removed document no longer counts for the checklist and gets no link.
+     */
+    removedAt: timestamp('removed_at', { withTimezone: true }),
   },
   (t) => [
     check('application_documents_size_positive', sql`${t.sizeBytes} > 0`),
