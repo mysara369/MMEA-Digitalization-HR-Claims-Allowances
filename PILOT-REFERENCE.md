@@ -30,7 +30,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 |---|---|---|---|---|
 | (a) Medical expenses (PK-2024/20) | MyPPSM Kemudahan Perubatan v1.0 (2022), SR.2.1.1; Perintah Am Bab F 1974 | Borang 1/09 (J) and 2/09 (K, emergency at a private facility); 3/09 (L, overseas, a pre-approval decided by JPA's Jemaah Pegawai, seeded as its own service). SR.2.3.1 is a hospital guarantee letter, not a claim form | KP (1/09, 2/09); KP supports, JPA decides (3/09) | Build first. Internal process and checklist obtained 4 Dec 2026 (kept out of the repo) |
 | (b2) Warm clothing (PK-2024/19) | Treasury circular WP 1.4 | BSM-CP-BO-2026/19 | KP | Build second |
-| (b1) Ceremonial attire (PK-2024/18) | MyPPSM SR.1.2.2; MOF letter 18 Jun 2007; AKP 8/2020; APMM Bekalan circulars 2015, 2023; **JPA letter 6 Aug 2026** | BSM-CP-BO-2026/18 | PSM | Rules recently changed; keep eligibility fully configurable |
+| (b1) Ceremonial attire (PK-2024/18) | MyPPSM SR.1.2.2; MOF letter 18 Jun 2007; AKP 8/2020; APMM Bekalan circulars 2015, 2023; **JPA letter 6 Aug 2024** | BSM-CP-BO-2026/18 | PSM | Rules recently changed; keep eligibility fully configurable |
 | (b3) Coat | No masterlist row | none | none | Out until a source is found |
 | (c) Sick leave (rows 42, 43, 44, 47) | MyPPSM SR 5.4.9, 5.4.8, 5.4.7, 5.1.2; SPP Bil. 4/2009; JPA SE 18 Feb 2022 | Only BSM-CP-BO-2026/43 | KJ ≤90 days; KP 91–180; KDN extended | Scope open |
 | (d) Resignation (rows 55, 56) | PP Bil. 1/2015; P.U.(A) 1/2012 reg. 54–57 | Lampiran C, E, A | KP | Scope open |
@@ -41,10 +41,10 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 1. Pension (e) and resignation (d): limit to the agency side (checklist, completeness, KP approval for resignation, tracking, handover to JPA/HRMIS), or swap for real claims. Consider renaming the pilot "5 HR services". *Recommended: agency side only.* **Interim, 3 Dec 2026:** no code for (d) or (e) in the first tickets. Ticket 16 is a paper scope decision for resignation (agency-side checklist and handover only); pension is deferred. Still open: how the capstone describes "5 HR services" when three are built and one is designed on paper (decision 17).
 2. Sick leave (c): confirm HRMIS covers routine sick leave in APMM. *Recommended: narrow to >90 days, extended (KDN) and Tibi/Kusta/Barah.* **Interim, 3 Dec 2026:** deferred; not built in version 1's first tickets.
 3. Coat (b3): find the governing circular or drop it.
-4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2026.
+4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2024. **Decided 9 Dec 2026:** eligible ranks and rates follow APMM circular APMM.BEK.300-1/46/10 Jld.2 (03) of 12 Oct 2023; MMEA's rank table to follow. **Sources received 4 Dec 2026.** Public facts and open points: `docs/sources/ceremonial-attire.md`; what the agency letters say is in the private project files.
 5. Confirm what KP, KJ, PSM and PPSM stand for in APMM.
 6. Agree a target TAT per service with HR and Finance.
-7. Obtain the BSM-CP-PK process documents and SS checklists. **Done for (a), 4 Dec 2026** (BSM-CP-PK-2026/20, BSM-CP-SS-2026/33); still needed for (b2) and (b1).
+7. Obtain the BSM-CP-PK process documents and SS checklists. **Done for (a), 4 Dec 2026** (BSM-CP-PK-2026/20, BSM-CP-SS-2026/33); **received for (b2) and (b1), 4 Dec 2026** (BSM-CP-PK-2026/19 and 2026/18).
 
 **Technical**
 8. Hosting for the pilot and after handover. The book's default is Vercel plus Neon (commercial cloud). That is reasonable for a synthetic-data pilot, but production with real data needs MMEA ICT's decision (on-premise or a government cloud) and its security approval. The stack uses standard PostgreSQL, so it can move.
