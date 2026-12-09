@@ -74,10 +74,23 @@ export function holdsStep(p: Principal, app: { rcId: number; serviceId: number }
   }
 }
 
-/** Staff who may open an application at all: a route role in its RC and service scope, once submitted. */
-export function mayViewAsStaff(p: Principal, app: { rcId: number; serviceId: number; status: Status; applicantUserId: string }): boolean {
+/**
+ * Staff who may open an application: never a draft. A verifier in its RC and
+ * service scope may (HR's own file, at either check); anyone else only while
+ * they hold its current step, or once they have acted on it. So Finance and
+ * the approver don't see claims (and patients' names) still at HR.
+ */
+export function mayViewAsStaff(
+  p: Principal,
+  app: { rcId: number; serviceId: number; status: Status; currentStep: number | null },
+  steps: readonly StepLike[],
+  history: readonly { actorUserId: string }[],
+): boolean {
   if (app.status === 'draft') return false
-  return STEP_ROLES.some((r) => hasRole(p, r, { rcId: app.rcId, serviceId: app.serviceId }))
+  if (hasRole(p, 'verifier', { rcId: app.rcId, serviceId: app.serviceId })) return true
+  const waiting = (WAITING_STATUSES as readonly Status[]).includes(app.status) && app.currentStep !== null
+  if (waiting && holdsStep(p, app, steps, app.currentStep!)) return true
+  return history.some((e) => e.actorUserId === p.userId)
 }
 
 /** Whether `actorUserId` already verified this submission (since the latest submit). */
@@ -128,9 +141,11 @@ export interface QueueItem {
 export const QUEUE_LIMIT = 200
 
 /**
- * Applications waiting at a step I hold, oldest first. The database narrows
- * the list by status, step role and RC and service scope; the step-holder rule
- * above then decides between the RC and the HQ verifier step.
+ * Applications waiting at a step I hold, oldest first, at most QUEUE_LIMIT.
+ * The database applies status, step role, RC and service scope and the
+ * step-holder rule (RC verifier at the first verifier step, HQ verifier
+ * after it), and drops a verifier step I can't take because I verified the
+ * earlier check, so the limit never hides items I could act on.
  */
 export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
   const mine = p.roles.filter((a) => (STEP_ROLES as readonly Role[]).includes(a.role))
@@ -138,15 +153,22 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
 
   const a = schema.applications
   const rs = schema.routeSteps
-  const scope: SQL[] = mine.map(
-    (m) =>
-      and(
-        eq(rs.role, m.role),
-        m.rcId === null ? undefined : eq(a.rcId, m.rcId),
-        m.serviceId === null ? undefined : eq(a.serviceId, m.serviceId),
-      )!,
-  )
-  const waitingSince = sql<string>`(SELECT max(e.created_at) FROM ${schema.workflowEvents} e WHERE e.application_id = ${a.id})`
+  const ev = schema.workflowEvents
+  // The route's first verifier step (PTJ); later verifier steps are HQ's (see stepHolder).
+  const firstVerifier = sql`(SELECT min(s2.step_order) FROM ${rs} s2 WHERE s2.rule_version_id = ${a.ruleVersionId} AND s2.role = 'verifier')`
+  const scope: SQL[] = mine.map((m) => {
+    const service = m.serviceId === null ? undefined : eq(a.serviceId, m.serviceId)
+    if (m.role === 'verifier') {
+      return m.rcId === null
+        ? and(eq(rs.role, 'verifier'), sql`${rs.stepOrder} > ${firstVerifier}`, service)!
+        : and(eq(rs.role, 'verifier'), eq(a.rcId, m.rcId), sql`${rs.stepOrder} = ${firstVerifier}`, service)!
+    }
+    return and(eq(rs.role, m.role), m.rcId === null ? undefined : eq(a.rcId, m.rcId), service)!
+  })
+  // A verifier step I can't take because I verified the earlier check of this submission.
+  const iVerifiedThisSubmission = sql`EXISTS (SELECT 1 FROM ${ev} e WHERE e.application_id = ${a.id} AND e.action = 'verify' AND e.actor_user_id = ${p.userId}
+    AND e.id > coalesce((SELECT max(s.id) FROM ${ev} s WHERE s.application_id = ${a.id} AND s.action = 'submit'), 0))`
+  const waitingSince = sql<string>`(SELECT max(e.created_at) FROM ${ev} e WHERE e.application_id = ${a.id})`
   const rows = await db
     .select({
       app: a,
@@ -164,10 +186,18 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
     .innerJoin(schema.services, eq(schema.services.id, a.serviceId))
     .innerJoin(schema.responsibilityCentres, eq(schema.responsibilityCentres.id, a.rcId))
     .innerJoin(schema.users, eq(schema.users.id, a.applicantUserId))
-    .innerJoin(schema.personnelRef, eq(schema.personnelRef.serviceNo, schema.users.serviceNo))
-    .where(and(inArray(a.status, [...WAITING_STATUSES]), ne(a.applicantUserId, p.userId), or(...scope)))
+    // Left join: an applicant missing from the HRMIS copy still shows, by service number.
+    .leftJoin(schema.personnelRef, eq(schema.personnelRef.serviceNo, schema.users.serviceNo))
+    .where(
+      and(
+        inArray(a.status, [...WAITING_STATUSES]),
+        ne(a.applicantUserId, p.userId),
+        or(...scope),
+        sql`NOT (${rs.role} = 'verifier' AND ${iVerifiedThisSubmission})`,
+      ),
+    )
     .orderBy(asc(waitingSince), asc(a.id))
-    .limit(QUEUE_LIMIT * 2)
+    .limit(QUEUE_LIMIT)
 
   // The routes of the versions in this list, for the step-holder rule.
   const versionIds = [...new Set(rows.map((r) => r.app.ruleVersionId!))]
@@ -176,13 +206,13 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
     : []
   const routeOf = (id: string) => steps.filter((s) => s.ruleVersionId === id)
 
+  // The SQL applies the step-holder rule; this repeats it as a backstop.
   return rows
     .filter((r) => holdsStep(p, r.app, routeOf(r.app.ruleVersionId!), r.app.currentStep!))
-    .slice(0, QUEUE_LIMIT)
     .map((r) => ({
       id: r.app.id,
       service: { code: r.serviceCode, name: r.serviceName },
-      applicant: { serviceNo: r.applicantNo, fullName: r.applicantName },
+      applicant: { serviceNo: r.applicantNo, fullName: r.applicantName ?? r.applicantNo },
       rcCode: r.rcCode,
       status: r.app.status,
       step: { order: r.app.currentStep!, role: r.stepRole },
@@ -236,10 +266,11 @@ async function loadHistory(db: AppDb, applicationId: string) {
 /** An application as staff see it, with what this user may do. "Not found" outside their scope. */
 export async function getReview(db: AppDb, p: Principal, id: string): Promise<ReviewView> {
   const l = await loadApplication(db, id)
-  if (!l || l.app.applicantUserId === p.userId || !mayViewAsStaff(p, l.app)) throw new ReviewError('not_found', NOT_FOUND)
+  if (!l || l.app.applicantUserId === p.userId || l.app.status === 'draft') throw new ReviewError('not_found', NOT_FOUND)
   const v = await rulesFor(db, l)
-  const application = await viewOf(db, l)
   const events = await loadHistory(db, l.app.id)
+  if (!mayViewAsStaff(p, l.app, v.steps, events.map((r) => r.e))) throw new ReviewError('not_found', NOT_FOUND)
+  const application = await viewOf(db, l)
   const label = (code: string | null) => (code ? (v.returnReasonCodes.find((r) => r.code === code)?.label ?? code) : null)
 
   const waiting = (WAITING_STATUSES as readonly Status[]).includes(l.app.status) && l.app.currentStep !== null
@@ -339,33 +370,35 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
 
   return db.transaction(async (tx) => {
     const l = await loadApplication(tx, id, { lock: true })
-    // Outside my scope, or a draft: "not found". A verifier acting on their own
+    // A draft, or outside what I may see: "not found". A verifier acting on their own
     // submitted application gets past this and is refused by the engine (self_action).
-    if (!l || !mayViewAsStaff(p, l.app)) throw new ReviewError('not_found', NOT_FOUND)
+    if (!l || l.app.status === 'draft') throw new ReviewError('not_found', NOT_FOUND)
     const app = l.app
     let v
     try {
       v = await rulesFor(tx, l)
     } catch (e) {
-      if (e instanceof ApplicationError) throw new ReviewError('conflict', e.message)
+      if (e instanceof ApplicationError) throw new ReviewError('not_found', NOT_FOUND)
       throw e
     }
-
-    const step = app.currentStep === null ? undefined : v.steps.find((s) => s.stepOrder === app.currentStep)
-    if (step && (!ENABLED_ACTIONS.includes(action) || !ENABLED_STEP_ROLES.includes(step.role))) {
-      throw new ReviewError('not_yet_available', 'This action opens in a later release.')
-    }
-    if (!step && !ENABLED_ACTIONS.includes(action)) throw new ReviewError('not_yet_available', 'This action opens in a later release.')
-
     const history = (await tx
       .select({ action: schema.workflowEvents.action, actorUserId: schema.workflowEvents.actorUserId })
       .from(schema.workflowEvents)
       .where(eq(schema.workflowEvents.applicationId, app.id))
       .orderBy(asc(schema.workflowEvents.createdAt), asc(schema.workflowEvents.id))) as { action: Action; actorUserId: string }[]
+    if (!mayViewAsStaff(p, app, v.steps, history)) throw new ReviewError('not_found', NOT_FOUND)
 
-    // Own application: the engine refuses it (self_action) before any step-holder detail is revealed.
+    const step = app.currentStep === null ? undefined : v.steps.find((s) => s.stepOrder === app.currentStep)
+    // Whose step it is comes before whether its actions are open yet, so the answer is the same for every action.
+    if (step && app.applicantUserId !== p.userId && !holdsStep(p, app, v.steps, step.stepOrder)) {
+      throw new ReviewError('not_your_step', 'This step is not yours.', 'wrong_role')
+    }
+    if (!ENABLED_ACTIONS.includes(action) || (step && !ENABLED_STEP_ROLES.includes(step.role))) {
+      throw new ReviewError('not_yet_available', 'This action opens in a later release.')
+    }
+
+    // Own application: the engine refuses it (self_action).
     if (step && app.applicantUserId !== p.userId) {
-      if (!holdsStep(p, app, v.steps, step.stepOrder)) throw new ReviewError('not_your_step', 'This step is not yours.', 'wrong_role')
       if (step.role === 'verifier' && stepHolder(v.steps, step.stepOrder) === 'hq' && verifiedThisSubmission(history, p.userId)) {
         throw new ReviewError('not_your_step', 'You verified the earlier HR check, so another verifier must do this one.', 'same_verifier')
       }

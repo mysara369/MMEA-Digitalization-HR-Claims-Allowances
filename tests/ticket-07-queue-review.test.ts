@@ -291,10 +291,19 @@ dbSuite('ticket 7: verifier queue and return, on Postgres', () => {
       expect(hq.review.actions).toEqual([])
       expect(hq.review.cannotAct).toMatch(/not yours/)
 
-      const fin = (await (await getAs(FINANCE, id)).json()) as { review: { actions: string[]; documents: { docType: string; canOpen: boolean }[] } }
-      expect(fin.review.actions).toEqual([])
-      expect(fin.review.documents.find((d) => d.docType === 'doctor_confirmation')!.canOpen).toBe(false)
-      expect(fin.review.documents.find((d) => d.docType === 'financial_documents')!.canOpen).toBe(true)
+      // Finance and the approver don't see a claim still at HR (it names the patient).
+      expect((await getAs(FINANCE, id)).status).toBe(404)
+      expect((await getAs(APPROVER, id)).status).toBe(404)
+      expect(await queueIds(FINANCE)).not.toContain(id)
+
+      // At the approver's step the approver may look (acting opens with ticket 8), and opens medical documents.
+      await act(RC_VERIFIER, id, { action: 'verify' })
+      await act(HQ_VERIFIER, id, { action: 'verify' })
+      const ap = (await (await getAs(APPROVER, id)).json()) as { review: { step: { holder: string }; documents: { docType: string; canOpen: boolean }[] } }
+      expect(ap.review.step.holder).toBe('scope')
+      expect(ap.review.documents.find((d) => d.docType === 'doctor_confirmation')!.canOpen).toBe(true)
+      // The RC verifier who acted can still look back at it.
+      expect((await getAs(RC_VERIFIER, id)).status).toBe(200)
     })
   })
 
@@ -352,9 +361,9 @@ dbSuite('ticket 7: verifier queue and return, on Postgres', () => {
       try {
         const id = await submittedClaim()
         expect((await act(RC_VERIFIER, id, { action: 'verify' })).status).toBe(200)
-        expect(await queueIds(RC_VERIFIER)).toContain(id) // it is at a step they hold…
+        expect(await queueIds(RC_VERIFIER)).not.toContain(id) // at a step they hold, but not theirs to take
         const review = (await (await getAs(RC_VERIFIER, id)).json()) as { review: { actions: string[] } }
-        expect(review.review.actions).toEqual([]) // …but they may not take it
+        expect(review.review.actions).toEqual([])
         const res = await act(RC_VERIFIER, id, { action: 'verify' })
         expect(res.status).toBe(403)
         expect(await res.json()).toMatchObject({ refusal: 'same_verifier' })
@@ -369,8 +378,8 @@ dbSuite('ticket 7: verifier queue and return, on Postgres', () => {
       const res = await act(HQ_VERIFIER, id, { action: 'verify' })
       expect(res.status).toBe(403)
       expect(await res.json()).toMatchObject({ refusal: 'wrong_role' })
-      // The approver can't act at a verifier step.
-      expect((await act(APPROVER, id, { action: 'approve' })).status).toBe(409)
+      // The approver can't see, so can't act on, a claim still at a verifier step.
+      expect((await act(APPROVER, id, { action: 'approve' })).status).toBe(404)
       expect(await appRow(id)).toMatchObject({ status: 'submitted', currentStep: 1 })
     })
 
@@ -401,6 +410,43 @@ dbSuite('ticket 7: verifier queue and return, on Postgres', () => {
       await act(RC_VERIFIER, id, { action: 'return', reasonCode: 'OTHER', comment: 'Please check the amount.' })
       expect((await act(RC_VERIFIER, id, { action: 'verify' })).status).toBe(409)
       expect((await events(id)).filter((e) => e.action === 'verify')).toHaveLength(0)
+    })
+
+    it('two verifies at once: one succeeds, the other is refused, and one event is written', async () => {
+      const id = await submittedClaim()
+      const [r1, r2] = await Promise.all([act(RC_VERIFIER, id, { action: 'verify' }), act(RC_VERIFIER, id, { action: 'verify' })])
+      expect([r1.status, r2.status].sort()).toEqual([200, 403])
+      expect((await events(id)).filter((e) => e.action === 'verify')).toHaveLength(1)
+      expect(await appRow(id)).toMatchObject({ status: 'under_verification', currentStep: 2 })
+    })
+
+    it('a long backlog at step 1 never hides the HQ verifier\'s step 2 items', async () => {
+      const x = await submittedClaim()
+      const later = await submittedClaim(B)
+      expect((await act(RC_VERIFIER, later, { action: 'verify' })).status).toBe(200)
+      // 450 older step-1 claims (more than twice the limit) in RC20, cloned in SQL (synthetic), each with its submit event.
+      const cloned = await pool.query(
+        `INSERT INTO applications (applicant_user_id, rc_id, service_id, rule_version_id, status, current_step, claimed_sen, form_data, submitted_at)
+         SELECT applicant_user_id, rc_id, service_id, rule_version_id, 'submitted', 1, claimed_sen, form_data, now() - interval '30 days'
+         FROM applications, generate_series(1, 450) WHERE id = $1 RETURNING id`,
+        [x],
+      )
+      const ids = cloned.rows.map((r: { id: string }) => r.id)
+      await pool.query(
+        `INSERT INTO workflow_events (application_id, actor_user_id, actor_role, action, from_status, to_status, created_at)
+         SELECT a.id, a.applicant_user_id, 'applicant', 'submit', 'draft', 'submitted', now() - interval '30 days' FROM applications a WHERE a.id = ANY($1::uuid[])`,
+        [ids],
+      )
+      try {
+        const hq = await queueIds(HQ_VERIFIER)
+        expect(hq).toContain(later)
+        expect(hq.some((i) => ids.includes(i))).toBe(false)
+        const rc = await queueIds(RC_VERIFIER)
+        expect(rc).toHaveLength(200) // the limit, oldest first
+        expect(rc.every((i) => ids.includes(i))).toBe(true)
+      } finally {
+        await pool.query(`UPDATE applications SET status = 'rejected', current_step = NULL WHERE id = ANY($1::uuid[])`, [ids])
+      }
     })
 
     it('applicant B gets "not found" for applicant A\'s claim', async () => {
