@@ -16,6 +16,7 @@ In (version 1):
 - Remote approve, reject or return on a phone
 - Status timeline and notifications for the applicant and the next actor
 - Append-only audit trail; dashboard (volume, TAT per stage, returns, amounts)
+- While JANM still requires it, a printable Kew.8 pre-filled from the approved allowance (b2, b1) for HR to sign and send to Finance. Salary and pay number stay in HRMIS
 - A documented API for every core resource; a mock HRMIS API serving synthetic personnel
 - Services, in build order: (a) medical expenses claim (Borang 1/09 and 2/09), with overseas treatment (Borang 3/09) as a pre-approval MMEA supports and hands over to JPA, (b2) warm clothing allowance, (b1) ceremonial attire. (d) resignation is designed on paper first, agency side only (checklist and handover). (c) sick leave and (e) pension are deferred (PILOT-REFERENCE §4, decisions 1, 2)
 

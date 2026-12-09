@@ -59,6 +59,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 15. Separation of duties: may one person hold both verifier and approver for the same RC and service? *Proposed: no.* Confirm with HR and audit.
 16. Return and rejection reason codes per service (feeds the rework KPI). A starter list is seeded; confirm with RC HR verifiers.
 17. Capstone framing: the topic says "5 selected HR services". Version 1 builds three claims (a, b2, b1) and designs resignation (d) on paper. Decide whether to describe the pilot as "3 built + 2 designed", or rename it.
+18. Kew.8 print bridge (9 Dec 2026): which services need a Kew.8 (proposed b2, b1, not medical), how PSM fills it for a one-off allowance, the JANM circular to cite, and whether the HR verifier's electronic attestation is enough until GPKI (decision 11). Design and questions: `docs/finance-documents-kew8.md`.
 
 ## 5. KPIs and what the system must capture
 | KPI | Baseline | Captured by |

@@ -20,6 +20,7 @@ Index of the build tickets. Each is a GitHub Issue that names the ARCHITECTURE s
 | 13 | Handover export | §2 (outbound designed, not wired), §3 (Handover exports), §4 (`/outbox`) | #15 |
 | 14 | Public API and spec | §2 (API first), §4 | #16 |
 | 15 | Warm clothing and ceremonial attire through settings only | §6 (configuration, not new code) | #17 |
+| 17 | Finance print documents (Kew.8), build after 9 and before 13 | §3 (Application review), §4 (`GET /applications/{id}/documents/finance/{templateCode}.pdf`), §5 (`document_templates`, `generate_document`, `document_ref`); design: `docs/finance-documents-kew8.md` | to open after Camai's OK |
 | 16 | Resignation scope decision (agency side only, no code) | ARCHITECTURE §9 item 6; PILOT-REFERENCE §4 decisions 1, 17 | #18 |
 
 Folded in: rate limits in 3; private storage and signed links in 6; row lock, self-approval block and separation of duties in 8; ceremonial attire (b1) in 15, after decision 4.

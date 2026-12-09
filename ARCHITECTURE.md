@@ -48,7 +48,7 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 | New application | Applicant | Form plus uploads; completeness check before submit |
 | My applications + timeline | Applicant | Status, current holder, dated steps |
 | Work queue | Verifier, approver, Finance | Only items routed to the user's role and RC scope |
-| Application review | Verifier, approver, Finance | Documents (role-gated), history, approve / return / reject with comment |
+| Application review | Verifier, approver, Finance | Documents (role-gated), history, approve / return / reject with comment. From the Finance step, **Print Kew.8** (or another Finance print document the pinned rule version lists) for HR and Finance (ticket 17, `docs/finance-documents-kew8.md`) |
 | Dashboard | HR management | Volume, TAT per stage, returns, amounts by service and RC. Totals only |
 | Audit trail | Auditor | Search by application, user or date; export |
 | Service rules admin | System admin | Edit checklist, route, entitlement; creates a new rule version |
@@ -89,6 +89,7 @@ All `/api/v1` routes require authentication and return only the fields the calle
 | `GET /audit` | Audit events | Auditor |
 | `PUT /admin/services/{id}/rules` | New rule version | System admin |
 | `GET /admin/users`, `PUT /admin/users/{id}/roles` | Role assignments with RC and service scope | System admin |
+| `GET /applications/{id}/documents/finance/{templateCode}.pdf` | Renders a Finance print document (e.g. Kew.8) from the verified, approved application, the pinned rule version and a frozen template version; writes a `generate_document` audit event first. Not stored | HR verifier and Finance for that RC and service, once the application reaches the template's `from_status`; never the applicant (ticket 17) |
 | `GET /outbox`, `POST /outbox/export` | Handover records and export pack | System admin, HR |
 | `GET /mock-hrmis/v1/personnel/{serviceNo}`, `…/personnel/{serviceNo}/dependants`, `…/rcs/{rcCode}/personnel?page=&pageSize=` | Synthetic personnel and family records (the three `PersonnelSource` reads). Every other method gets 405: HRMIS is read-only to eHARMONY | Internal (adapter only): bearer `HRMIS_API_KEY`; on Vercel it answers 503 until the key is set (ticket 2) |
 | `POST /api/auth/sign-in`, `POST /api/auth/sign-out` | Checks the password with the identity provider, applies the sign-in rate limits, sets or clears the session cookie. JSON only, same origin only. Outside `/api/v1` because it serves our own sign-in page | Public (ticket 3) |
@@ -110,9 +111,10 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 | `route_steps` | order, role (verifier, approver or Finance), allowed actions, SLA days | Belongs to a rule version. Numbered 1..n with no gap; exactly one forward action per step (`verify`, `approve`, `mark_paid` or `hand_over`) plus any of `return`, `reject` |
 | `applications` | applicant, RC, service, **rule version at submit**, status, current step, `claimed_sen`, `approved_sen` | Whole sen (integers). Pinned to the rules in force when submitted |
 | `application_documents` | storage key, type, `sensitivity` (e.g. medical), size, hash, `page_count` | Files are never in the database. `page_count` feeds the paper-avoided KPI |
-| `workflow_events` | application, actor, role, action, from → to status, comment, `reason_code` (for returns and rejections), `channel` (phone or desktop), timestamp | **Append-only audit trail.** Also the source of every TAT figure |
+| `workflow_events` | application, actor, role, action (incl. `generate_document`, which keeps the status and is ignored by TAT views), from → to status, comment, `document_ref` (template, version and PDF hash, ticket 17), `reason_code` (for returns and rejections), `channel` (phone or desktop), timestamp | **Append-only audit trail.** Also the source of every TAT figure |
 | `notifications` | recipient, event, read flag | In-app channel |
 | `guidelines` | Documents and links per service | Centralised references. Not versioned: they are reference copies, and the binding rule text is in the rule version. Pilot rows point at **public** government documents served from `public/guidelines/` (PDF metadata stripped). These static files are the one deliberate exception to sign-in: they are published circulars and blank forms with no personal data, and anyone may already download them from JPA and the Treasury. Anything not public goes through the server with a role check (ticket 6). MMEA's internal BSM-CP documents are never committed (the repository is public); they are cited in `circular_ref` and can move to private storage with signed links after ticket 6 |
+| `document_templates` | Finance print templates (`code`, `version`, `form_ref`, layout, field map from an allow-list of sources: claim, personnel ref, config, events, system, hand-filled blank) | **Versioned and frozen once published**, like rule versions. The rule version's `finance_documents` list says which templates a service prints, from which status, for which roles (ticket 17) |
 | `integration_outbox` | Outcome records due to HRMIS or JPA, export status | Exported by hand in version 1 |
 | `rate_limit_bucket` | Counters for sign-in, upload, API | Book 4.4. Fixed windows, one atomic upsert per hit; windows older than a day are swept. Keys hold an HMAC of the email or IP, never the value. Limits (ticket 3, `src/server/rate-limit.ts`): sign-in 5 refused attempts per 15 minutes per account (successful sign-ins don't count; unknown accounts are limited like real ones) and 100 attempts per 15 minutes per client address (a remote station may share one IP; the address is the one Vercel sets, never a client-supplied `X-Forwarded-For`), both checked before the password. Accepted trade-off: anyone can lock a known account out of sign-in for 15 minutes with 5 bad attempts; API 120 a minute per user; uploads 30 an hour per user (wired by ticket 6). Over the limit: 429 with `Retry-After` |
 
@@ -186,7 +188,8 @@ No paid AI calls and no payments.
 17. Medical services seeded (ticket 4 follow-up, 4 Dec 2026). (a) covers Borang 1/09 and 2/09 and ends at Paid. Overseas treatment, Borang 3/09, is a separate service, `a-overseas`, because it is a pre-approval that JPA's Jemaah Pegawai decides (SR.2.1.1(I)); MMEA's route ends when KP supports it and it is handed over to JPA. Both routes have two HR checks (PTJ, then CP at HQ, which recommends to KP); both use the `verifier` role until decision 5, and which verifier holds which step is RC scope (tickets 3, 7). Lampiran SR.2.3.1 is a hospital guarantee letter, not a claim document, so it is not on the checklist.
 16. Rule changes in the audit trail: a published version records who published it, when and why (`published_by`, `published_at`, `change_reason`) and can't be changed. `workflow_events` belongs to applications, so the audit trail page (ticket 11) must also list rule publishes from `service_rule_versions`, as the mockup shows.
 17. Source documents for the pilot services (4 Dec 2026). The medical sources (MyPPSM Kemudahan Perubatan v1.0 (2022), Bab F, Borang 1/09, 2/09, 3/09, SR.2.3.1, internal BSM-CP-PK-2026/20) differ from the v1 seed in cap, forms, checklist and route; ticket 4's follow-up corrects v1 before the pilot is seeded. Camai chose to cover all three medical forms: 1/09 and 2/09 in service (a), and 3/09 as a separate pre-approval service (a-overseas) that ends at hand-over to JPA. The services page shows both, each with its own guidelines. Warm clothing sources are summarised in `docs/sources/warm-clothing.md` for ticket 15.
-18. Warm clothing completion: the internal process ends with HR preparing a Kew.8 and recording the approval in the service book, not with a Finance payment. Ticket 15 must decide whether b2's last step is Finance `mark_paid` or an HR `hand_over` with an `integration_outbox` record for HRMIS (see `docs/sources/warm-clothing.md`).
+18. Warm clothing completion: the internal process ends with HR preparing a Kew.8 and recording the approval in the service book, not with a Finance payment. Ticket 15 must decide whether b2's last step is Finance `mark_paid` or an HR `hand_over` with an `integration_outbox` record for HRMIS (see `docs/sources/warm-clothing.md`). **Proposed 9 Dec 2026 (ticket 17):** keep Finance `mark_paid` as the last step; HR prints the pre-filled Kew.8 at the Sent to Finance step, and the service-book record goes to the outbox.
+19. Kew.8 print bridge (9 Dec 2026, proposal): JANM still requires a Kew.8, so b2 and b1 print one pre-filled from the approved application (`docs/finance-documents-kew8.md`). Pay number and monthly salary are HRMIS-only and print as blank boxes. Medical (a) gets none unless PSM confirms otherwise. The HR verifier's mark is an electronic attestation from the audit trail, not a legal signature; GPKI waits for decision 11. Open questions Q1–Q7 in that file.
 
 ## 10. Repo layout (proposed)
 
@@ -213,9 +216,9 @@ Every section has at least one ticket. Ticket numbers are the build order in `TI
 |---|---|
 | §1 Shape | 0 |
 | §2 Boundaries | 2, 13, 14 |
-| §3 Pages | 3, 5, 6, 10, 11, 12, 13 |
-| §4 Routes and API | 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 |
-| §5 Tables and guards | 1, 3, 4, 5, 6, 8, 12 |
+| §3 Pages | 3, 5, 6, 10, 11, 12, 13, 17 |
+| §4 Routes and API | 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17 |
+| §5 Tables and guards | 1, 3, 4, 5, 6, 8, 12, 17 |
 | §6 Workflow engine | 4, 7, 8, 9, 10, 11, 15 |
 | §7 Outside services | 0 (Neon, Vercel), 3 (Neon Auth), 6 (object storage), 10 (in-app notifications) |
 | §8 Environments | 0 |
