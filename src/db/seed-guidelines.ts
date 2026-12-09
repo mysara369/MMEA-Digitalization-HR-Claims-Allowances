@@ -1,8 +1,10 @@
 // Synthetic seed for the services page (ticket 5, ARCHITECTURE §3, §5 `guidelines`).
 //
 // 1. Closed services. Sick leave (c), resignation (d) and pension (e) are
-//    listed but closed until their scope is decided (PILOT-REFERENCE §4,
-//    decisions 1 and 2). They are seeded closed: `assertServiceOpen()` refuses them.
+//    deferred: on 9 Dec 2026 version 1 was narrowed to three claims (a, b2,
+//    b1) because of the capstone's time limit (PILOT-REFERENCE §4, decisions
+//    1, 2, 17). They stay listed, so the scale-up path is visible, but are
+//    seeded closed: `assertServiceOpen()` refuses them.
 //    Warm clothing (b2) and ceremonial attire (b1) are NOT seeded here.
 //    Ticket 15 adds them, with their rules, as configuration.
 //
@@ -25,19 +27,19 @@ export const CLOSED_SERVICES = [
     code: 'c',
     name: 'Extended sick leave',
     status: 'closed',
-    description: 'Cuti sakit lanjutan. Scope pending (decision 1): not in the first version of the pilot.',
+    description: 'Cuti sakit lanjutan. Deferred: not in version 1 of the pilot, which covers three claims and allowances. A candidate for the next cycle.',
   },
   {
     code: 'd',
     name: 'Resignation',
     status: 'closed',
-    description: 'Peletakan jawatan. Scope pending (decision 1): the agency-side checklist and handover are designed on paper first (ticket 16).',
+    description: 'Peletakan jawatan. Deferred: not in version 1 of the pilot, which covers three claims and allowances. A candidate for the next cycle.',
   },
   {
     code: 'e',
     name: 'Pension file handover',
     status: 'closed',
-    description: 'Persaraan. Scope pending (decision 2): not in the first version of the pilot.',
+    description: 'Persaraan. Deferred: not in version 1 of the pilot, which covers three claims and allowances. A candidate for the next cycle.',
   },
 ] as const
 

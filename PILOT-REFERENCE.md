@@ -1,7 +1,7 @@
 # eHARMONY pilot reference
 
 Companion to BRIEF.md (what we build) and AGENTS.md (house rules). This file holds the detail: positioning, service rules, KPIs, open decisions, the tech stack and how we build.
-Version 0.3 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR. Build method follows the course book *Build With Me*.
+Version 0.4 · 9 Dec 2026 · Owner: Aisya Maisarah, MMEA HR. Build method follows the course book *Build With Me*.
 
 ## 1. Positioning (non-negotiable)
 - eHARMONY is an **agency-level transaction and service layer**, not an HR system. HRMIS stays the System of Record. Final outcomes (termination, pension award) are recorded in HRMIS and BPK.
@@ -32,14 +32,14 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 | (b2) Warm clothing (PK-2024/19) | Treasury circular WP 1.4 | BSM-CP-BO-2026/19 | KP | Build second |
 | (b1) Ceremonial attire (PK-2024/18) | MyPPSM SR.1.2.2; MOF letter 18 Jun 2007; AKP 8/2020; APMM Bekalan circulars 2015, 2023; **JPA letter 6 Aug 2024** | BSM-CP-BO-2026/18 | PSM | Rules recently changed; keep eligibility fully configurable |
 | (b3) Coat | No masterlist row | none | none | Out until a source is found |
-| (c) Sick leave (rows 42, 43, 44, 47) | MyPPSM SR 5.4.9, 5.4.8, 5.4.7, 5.1.2; SPP Bil. 4/2009; JPA SE 18 Feb 2022 | Only BSM-CP-BO-2026/43 | KJ ≤90 days; KP 91–180; KDN extended | Scope open |
-| (d) Resignation (rows 55, 56) | PP Bil. 1/2015; P.U.(A) 1/2012 reg. 54–57 | Lampiran C, E, A | KP | Scope open |
-| (e) Pension (rows 57–60, 63; related 06, 08, 54) | Pension Act 1980 s.6A, 10, 12, 14, 18; P.U.(A) 176/80; MyPPSM PP.1.2.1; WP 6.4 | JPA.BP.SPPP / UMUM / SPT | KJ & JPA | Scope open |
+| (c) Sick leave (rows 42, 43, 44, 47) | MyPPSM SR 5.4.9, 5.4.8, 5.4.7, 5.1.2; SPP Bil. 4/2009; JPA SE 18 Feb 2022 | Only BSM-CP-BO-2026/43 | KJ ≤90 days; KP 91–180; KDN extended | Deferred (9 Dec 2026, decision 1); not in version 1 |
+| (d) Resignation (rows 55, 56) | PP Bil. 1/2015; P.U.(A) 1/2012 reg. 54–57 | Lampiran C, E, A | KP | Deferred (9 Dec 2026, decision 1); not in version 1 |
+| (e) Pension (rows 57–60, 63; related 06, 08, 54) | Pension Act 1980 s.6A, 10, 12, 14, 18; P.U.(A) 176/80; MyPPSM PP.1.2.1; WP 6.4 | JPA.BP.SPPP / UMUM / SPT | KJ & JPA | Deferred (9 Dec 2026, decision 1); not in version 1 |
 
 ## 4. Open decisions (owner: Aisya)
 **Scope**
-1. Pension (e) and resignation (d): limit to the agency side (checklist, completeness, KP approval for resignation, tracking, handover to JPA/HRMIS), or swap for real claims. Consider renaming the pilot "5 HR services". *Recommended: agency side only.* **Interim, 3 Dec 2026:** no code for (d) or (e) in the first tickets. Ticket 16 is a paper scope decision for resignation (agency-side checklist and handover only); pension is deferred. Still open: how the capstone describes "5 HR services" when three are built and one is designed on paper (decision 17).
-2. Sick leave (c): confirm HRMIS covers routine sick leave in APMM. *Recommended: narrow to >90 days, extended (KDN) and Tibi/Kusta/Barah.* **Interim, 3 Dec 2026:** deferred; not built in version 1's first tickets.
+1. Pension (e) and resignation (d): limit to the agency side (checklist, completeness, KP approval for resignation, tracking, handover to JPA/HRMIS), or swap for real claims. *Recommended: agency side only.* **Interim, 3 Dec 2026:** no code for (d) or (e) in the first tickets. Ticket 16 is a paper scope decision for resignation (agency-side checklist and handover only); pension is deferred. **Decided 9 Dec 2026:** (c), (d) and (e) are all out of version 1, deferred, not rejected: the capstone has to deliver a working, measured pilot by January 2027, and there is time to build and measure three services well, not five. Ticket 16 (resignation on paper) is closed as out of scope. The agency-side recommendation above still stands for when they are taken up.
+2. Sick leave (c): confirm HRMIS covers routine sick leave in APMM. *Recommended: narrow to >90 days, extended (KDN) and Tibi/Kusta/Barah.* **Interim, 3 Dec 2026:** deferred. **Decided 9 Dec 2026:** out of version 1 (see decision 1); the narrowing recommendation stands for a later cycle.
 3. Coat (b3): find the governing circular or drop it.
 4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2024. **Decided 9 Dec 2026:** eligible ranks and rates follow APMM circular APMM.BEK.300-1/46/10 Jld.2 (03) of 12 Oct 2023; MMEA's rank table to follow. **Sources received 4 Dec 2026.** Public facts and open points: `docs/sources/ceremonial-attire.md`; what the agency letters say is in the private project files.
 5. Confirm what KP, KJ, PSM and PPSM stand for in APMM.
@@ -58,7 +58,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 **Added with the alignment pass (3 Dec 2026), see `docs/TRACEABILITY.md`**
 15. Separation of duties: may one person hold both verifier and approver for the same RC and service? *Proposed: no.* Confirm with HR and audit.
 16. Return and rejection reason codes per service (feeds the rework KPI). A starter list is seeded; confirm with RC HR verifiers.
-17. Capstone framing: the topic says "5 selected HR services". Version 1 builds three claims (a, b2, b1) and designs resignation (d) on paper. Decide whether to describe the pilot as "3 built + 2 designed", or rename it.
+17. Capstone framing: the topic said "5 selected HR services". **Decided 9 Dec 2026:** the pilot tests 3 selected HR claims and allowances (a, b2, b1) end to end. Sick leave, resignation and pension are deferred, not rejected, and are named as the first scale-up candidates. The capstone documents describe the pilot this way.
 
 ## 5. KPIs and what the system must capture
 | KPI | Baseline | Captured by |
@@ -72,7 +72,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 | Paper avoided | ~40 reams/month | Pages uploaded instead of printed (estimate) |
 | Budget data | Not available | Amounts by service, RC and period |
 
-(c), (d) and (e) need their own KPI, for example "decision within X working days" or "complete file to JPA by date Y". No service has a TAT standard in the masterlist.
+When (c), (d) and (e) are taken up, they need their own KPI, for example "decision within X working days" or "complete file to JPA by date Y". No service has a TAT standard in the masterlist.
 
 ## 6. How we build (from *Build With Me*)
 
@@ -108,7 +108,7 @@ Each ticket has: one outcome in the user's words, acceptance criteria, what is o
 1. Close decisions 1–5, 8, 9 and 14.
 2. Ask the agent for a one-page architecture from BRIEF.md (pages, server routes, tables, outside services); check it against the brief.
 3. Schema first: personnel_ref, services, service_rules, route_steps, role_assignments, applications, application_documents, workflow_events (audit), notifications. Roles are decided in the schema.
-4. Split into tickets (a shop-sized first build is 8–15). **Done 3 Dec 2026:** 16 build tickets plus one scope ticket, indexed in `TICKETS.md` and traced in `docs/TRACEABILITY.md`. Suggested first tickets: mock HRMIS API with synthetic personnel; sign-in and roles; service config tables seeded for (a); guideline and checklist page; submit with upload; verifier queue with return; approver action on phone; Finance mark-paid; applicant timeline; audit trail view; TAT dashboard.
+4. Split into tickets (a shop-sized first build is 8–15). **Done 3 Dec 2026:** 16 build tickets plus one scope ticket (ticket 16, closed as out of scope on 9 Dec 2026), indexed in `TICKETS.md` and traced in `docs/TRACEABILITY.md`. Suggested first tickets: mock HRMIS API with synthetic personnel; sign-in and roles; service config tables seeded for (a); guideline and checklist page; submit with upload; verifier queue with return; approver action on phone; Finance mark-paid; applicant timeline; audit trail view; TAT dashboard.
 5. Build service (a) end to end, run UAT, then add (b2) and (b1) as configuration, not new code.
 
 ## 8. Stakeholders

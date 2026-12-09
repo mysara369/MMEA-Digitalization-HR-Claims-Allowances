@@ -1,6 +1,6 @@
 # BRIEF: eHARMONY (MMEA Digital HR Claims & Allowances)  (one page, no more)
 
-Version 0.3 · 3 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
+Version 0.4 · 9 Dec 2026 · Owner: Aisya Maisarah, MMEA HR
 Detail behind each line (rules, forms, KPIs, open decisions, build plan): `PILOT-REFERENCE.md`. House rules for the AI: `AGENTS.md`. How each goal traces to a ticket and a test: `docs/TRACEABILITY.md`.
 
 ## Purpose
@@ -17,13 +17,12 @@ In (version 1):
 - Status timeline and notifications for the applicant and the next actor
 - Append-only audit trail; dashboard (volume, TAT per stage, returns, amounts)
 - A documented API for every core resource; a mock HRMIS API serving synthetic personnel
-- Services, in build order: (a) medical expenses claim (Borang 1/09 and 2/09), with overseas treatment (Borang 3/09) as a pre-approval MMEA supports and hands over to JPA, (b2) warm clothing allowance, (b1) ceremonial attire. (d) resignation is designed on paper first, agency side only (checklist and handover). (c) sick leave and (e) pension are deferred (PILOT-REFERENCE §4, decisions 1, 2)
+- Three claims and allowances, in build order: (a) medical expenses claim (Borang 1/09 and 2/09), with overseas treatment (Borang 3/09) as a pre-approval MMEA supports and hands over to JPA, (b2) warm clothing allowance, (b1) ceremonial attire allowance. Narrowed from five services on 9 Dec 2026 (PILOT-REFERENCE §4, decisions 1, 2, 17)
 
 Out (not in version 1), with the reason:
 - Live HRMIS, iGFMAS or other central-system integration, because it needs JPA, JANM and MMEA ICT approval; revisit with pilot evidence and an agreement in place. Build the interface only, against the mock.
 - Making payments, because Finance pays through existing systems; eHARMONY records the "paid" status only.
-- Pension decisions and awards, because JPA owns them under the Pension Act 1980; eHARMONY only prepares and hands over the agency-side file.
-- Routine sick leave, because the HRMIS leave module likely covers it; revisit if MMEA confirms it doesn't.
+- (c) Sick leave, (d) resignation and (e) pension file handover, deferred, not rejected: the capstone has to deliver a working, measured pilot by January 2027, and there is time to build and measure three services well, not five. Revisit after one measured pilot cycle: each can be added as configuration on the same engine (rules, checklist, route and a "hand over" end step), with no new system. Even then, pension decisions and awards stay with JPA (Pension Act 1980), the record of termination stays in HRMIS, and routine sick leave stays in the HRMIS leave module.
 - Coat allowance, because no governing guideline has been found; revisit when the source circular is found.
 - Legally binding digital signature, because acceptance by JPA, JANM and audit is unconfirmed; revisit after that ruling. The in-system approval plus its audit record is the MVP mechanism.
 - A native mobile app, because the web app works on phones; revisit if field units need offline use.

@@ -44,7 +44,7 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 | Page | Who | Notes |
 |---|---|---|
 | Sign in | All | Generic errors; don't reveal whether an account exists |
-| Services and guidelines | All | Per service: who can claim, checklist, route, cap, circular references, version in force, guidelines. Closed services are listed as "Scope pending" |
+| Services and guidelines | All | Per service: who can claim, checklist, route, cap, circular references, version in force, guidelines. Closed services are listed as "Deferred" |
 | New application | Applicant | Form plus uploads; completeness check before submit |
 | My applications + timeline | Applicant | Status, current holder, dated steps |
 | Work queue | Verifier, approver, Finance | Only items routed to the user's role and RC scope |
@@ -63,7 +63,7 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 - **Role guard:** `withApiAuth()` on every `/api/v1` route answers 401 (not signed in), 429 (over the API limit) or 403 (wrong role); record-level scope uses `hasRole(p, role, { rcId, serviceId })` from `role_assignments`, where a null RC or service means all. Pages run the same check on the server (`beforeLoad`) and show "No access" to the wrong role. Each role lands on its home page: verifier, approver and Finance on the Work queue, management on the Dashboard, the auditor on the Audit trail, the admin on Admin, and an applicant on My applications.
 - Sign-in attempts are logged privately (outcome only: no email, password, IP or token). They are not audit events, because `workflow_events` belongs to an application.
 
-**How the services page works (ticket 5).** `/services` and `GET /api/v1/services` call the same domain functions in `src/server/services.ts`. Everything about a service's rules comes from the published rule version in force today (Malaysian date) and the `guidelines` table; the page holds no rule text. What applicants see is a view of the rule: checklist (with medical items marked), route roles, cap, SLA, circular reference and the version's change note, which names any placeholder values. Who may open each document sensitivity and the return reason codes are left out (staff screens show them). "Who can claim" is the service's `description`, a plain-language summary; the binding conditions stay in the versioned rule and the circulars. A service is *open* only if `services.status` is open **and** a published version is in force; otherwise it shows "Scope pending" (closed) or "Rules not published". `assertServiceOpen()` is the server check that ticket 6's create-draft calls. Every signed-in role can open the page.
+**How the services page works (ticket 5).** `/services` and `GET /api/v1/services` call the same domain functions in `src/server/services.ts`. Everything about a service's rules comes from the published rule version in force today (Malaysian date) and the `guidelines` table; the page holds no rule text. What applicants see is a view of the rule: checklist (with medical items marked), route roles, cap, SLA, circular reference and the version's change note, which names any placeholder values. Who may open each document sensitivity and the return reason codes are left out (staff screens show them). "Who can claim" is the service's `description`, a plain-language summary; the binding conditions stay in the versioned rule and the circulars. A service is *open* only if `services.status` is open **and** a published version is in force; otherwise it shows "Deferred" (closed) or "Rules not published". `assertServiceOpen()` is the server check that ticket 6's create-draft calls. Every signed-in role can open the page.
 
 Notifications are a bell in the page header on every signed-in page (no separate page). The applicant's timeline sits inside "My applications".
 
@@ -173,7 +173,7 @@ No paid AI calls and no payments.
 3. The meaning of KP, KJ, PSM and PPSM. This decides the `role_assignments` roles (decision 5).
 4. TAT targets per service. SLA fields exist but stay empty (decision 6).
 5. Notification channel beyond in-app (decision 10).
-6. Scope of (c), (d) and (e). **Interim decision, 3 Dec 2026:** none is built in version 1's first tickets. Ticket 16 (no code) sets out the agency-side checklist and handover for resignation (d); sick leave (c) and pension (e) are deferred. The engine keeps the "hand over" end step, but none of them is seeded until decided (decisions 1, 2).
+6. Scope of (c), (d) and (e). **Decided 9 Dec 2026:** none is in version 1, which builds three services: (a), (b2) and (b1). They are deferred because of the capstone's time limit, not rejected. Ticket 16 is closed as out of scope. The services page lists them as closed ("Deferred"), and the engine keeps the "hand over" end step, so any of them can be added later as configuration (decisions 1, 2, 17).
 7. Document retention and classification (decision 12).
 8. Sandbox for other agencies: same codebase, separate deployment, synthetic data, API keys. Planned after the pilot, not in the first tickets.
 9. Separation of duties between verifier and approver (§5): proposed, confirm with HR and audit (PILOT-REFERENCE decision 15). Held as the versioned setting `separate_verifier_approver` (on) until then.
@@ -219,5 +219,5 @@ Every section has at least one ticket. Ticket numbers are the build order in `TI
 | §6 Workflow engine | 4, 7, 8, 9, 10, 11, 15 |
 | §7 Outside services | 0 (Neon, Vercel), 3 (Neon Auth), 6 (object storage), 10 (in-app notifications) |
 | §8 Environments | 0 |
-| §9 Open decisions | 16 (resignation scope); the rest are in PILOT-REFERENCE §4 |
+| §9 Open decisions | none (ticket 16 closed as out of scope, 9 Dec 2026); the rest are in PILOT-REFERENCE §4 |
 | §10 Repo layout | 0 |
