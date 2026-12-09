@@ -32,7 +32,7 @@ import * as schema from '~/db/schema'
 import { seed } from '~/db/seed'
 import { MEDICAL_RULES_V1 } from '~/db/seed-rules'
 import { missingItems, questionsFor } from '~/lib/form-fields'
-import { mayOpenDocument, submitApplication } from '~/server/applications'
+import { effectiveSensitivity, MAX_DOCUMENTS_PER_ITEM, MAX_OPEN_DRAFTS, mayOpenDocument, submitApplication } from '~/server/applications'
 import {
   channelOf,
   handleCreateApplication,
@@ -49,7 +49,7 @@ import { handleSignIn } from '~/server/auth/handlers'
 import { loadPrincipal, type Principal } from '~/server/auth/principal'
 import { linkTestAccounts } from '~/server/auth/test-accounts'
 import { hitRateLimit, LIMITS } from '~/server/rate-limit'
-import { checkUploadedFile, MAX_UPLOAD_BYTES, parseRinggitToSen } from '~/server/upload-file'
+import { checkUploadedFile, MAX_UPLOAD_BYTES, parseRinggitToSen, pdfPageCount } from '~/server/upload-file'
 
 const SECRET = 'synthetic-session-secret-0123456789abcdef'
 const PASSWORD = 'synthetic-test-password'
@@ -86,6 +86,13 @@ describe('ticket 6: file checks and amounts (pure)', () => {
     expect(checkUploadedFile(PDF_WITH_SCRIPT)).toMatchObject({ ok: false, refusal: 'active_content' })
   })
 
+  it('counts pages from the page tree when pages are compressed, and stores no implausible count', () => {
+    const compressed = new TextEncoder().encode('%PDF-1.7\n2 0 obj <</Type /Pages /Kids [3 0 R] /Count 7>> endobj\n%%EOF\n')
+    expect(pdfPageCount(compressed)).toBe(7)
+    expect(pdfPageCount(new TextEncoder().encode(`%PDF-1.4\n${'<</Type /Page>>'.repeat(501)}`))).toBeNull()
+    expect(pdfPageCount(new TextEncoder().encode('%PDF-1.4\n%%EOF'))).toBeNull()
+  })
+
   it('parses ringgit to whole sen with integer arithmetic', () => {
     expect(parseRinggitToSen('1,234.50')).toBe(123_450)
     expect(parseRinggitToSen('RM 0.05')).toBe(5)
@@ -102,9 +109,10 @@ describe('ticket 6: file checks and amounts (pure)', () => {
     expect(qs.find((q) => q.field === 'patient_relationship')!.options[0]!.value).toBe('self')
     expect(qs.find((q) => q.field === 'police_case')!.options.map((o) => o.value)).toEqual(['yes', 'no'])
     // A service added by configuration gets its question without code.
-    expect(questionsFor([{ key: 'x', label: 'X', required: true, requiredWhen: { field: 'posting_type', in: ['cold_climate'] } }])[0]!.options.map((o) => o.value)).toEqual([
+    // …and no "none of these" escape: the applicant must pick a value the rules name.
+    expect(questionsFor([{ key: 'x', label: 'X', required: true, requiredWhen: { field: 'posting_type', in: ['cold_climate', 'standard'] } }])[0]!.options.map((o) => o.value)).toEqual([
       'cold_climate',
-      'other',
+      'standard',
     ])
   })
 
@@ -164,6 +172,14 @@ describe('ticket 6: who may open a document (pure)', () => {
     expect(mayOpenDocument(who('finance', null), app, 'normal', access)).toBe(true)
   })
 
+  it('treats a document as medical when the pinned rules say so or no longer list its item', () => {
+    const checklist = MEDICAL_RULES_V1.checklist as never
+    expect(effectiveSensitivity('normal', 'financial_documents', checklist)).toBe('normal')
+    expect(effectiveSensitivity('normal', 'clinical_report', checklist)).toBe('medical')
+    expect(effectiveSensitivity('normal', 'item_dropped_in_v2', checklist)).toBe('medical')
+    expect(effectiveSensitivity('medical', 'financial_documents', checklist)).toBe('medical')
+  })
+
   it('refuses staff outside the RC, other roles, and anyone but the owner on a draft', () => {
     expect(mayOpenDocument(who('verifier', 5), app, 'normal', access)).toBe(false)
     expect(mayOpenDocument(who('auditor', null), app, 'normal', access)).toBe(false)
@@ -203,11 +219,19 @@ dbSuite('ticket 6: submit with private uploads, on Postgres', () => {
     return cookies[serviceNo]
   }
 
-  async function req(serviceNo: string | null, method: string, path: string, opts: { json?: unknown; body?: BodyInit; ua?: string; origin?: string | null } = {}) {
+  async function req(serviceNo: string | null, method: string, path: string, opts: { json?: unknown; body?: BodyInit; ua?: string; origin?: string | null; noLength?: boolean } = {}) {
     const headers: Record<string, string> = { 'user-agent': opts.ua ?? DESKTOP_UA }
     if (serviceNo) headers.cookie = await cookieFor(serviceNo)
     if (opts.origin !== null) headers.origin = opts.origin ?? ORIGIN
     if (opts.json !== undefined) headers['content-type'] = 'application/json'
+    if (opts.body instanceof FormData) {
+      // Serialise the form as a browser does, with its Content-Length.
+      const encoded = new Request(ORIGIN, { method: 'POST', body: opts.body })
+      const bytes = await encoded.arrayBuffer()
+      headers['content-type'] = encoded.headers.get('content-type')!
+      if (!opts.noLength) headers['content-length'] = String(bytes.byteLength)
+      return new Request(`${ORIGIN}${path}`, { method, headers, body: bytes })
+    }
     return new Request(`${ORIGIN}${path}`, { method, headers, body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body })
   }
 
@@ -274,6 +298,8 @@ dbSuite('ticket 6: submit with private uploads, on Postgres', () => {
 
   beforeEach(async () => {
     await db.delete(schema.rateLimitBucket)
+    // Each test starts drafts of its own; close earlier ones so the open-draft cap doesn't bite.
+    await db.execute(sql`UPDATE applications a SET status = 'rejected', rule_version_id = (SELECT id FROM service_rule_versions v WHERE v.service_id = a.service_id AND v.published_at IS NOT NULL ORDER BY version LIMIT 1) WHERE status = 'draft'`)
     files = new Map()
     logs = []
     dependantsSource = {
@@ -535,6 +561,54 @@ dbSuite('ticket 6: submit with private uploads, on Postgres', () => {
         throw new PersonnelSourceError('unavailable')
       }
       expect((await handleMyDependants(await req('SYN-0001', 'GET', '/api/v1/me/dependants'), deps)).status).toBe(503)
+    })
+
+    it('refuses an upload without Content-Length, a save without the form, and more than the per-item cap', async () => {
+      const id = await create()
+      const fd = new FormData()
+      fd.set('docType', 'financial_documents')
+      fd.set('file', new Blob([new Uint8Array(PNG)]), 'x.png')
+      expect((await handleUpload(await req('SYN-0001', 'POST', `/api/v1/applications/${id}/documents`, { body: fd, noLength: true }), deps, id)).status).toBe(411)
+      expect((await handleSaveDraft(await req('SYN-0001', 'PATCH', `/api/v1/applications/${id}`, { json: { claimedAmount: '5' } }), deps, id)).status).toBe(400)
+      for (let i = 0; i < MAX_DOCUMENTS_PER_ITEM; i++) await uploadOk(id, 'financial_documents', PNG)
+      const over = await upload(id, 'financial_documents', PNG)
+      expect(over.status).toBe(400)
+      expect(((await over.json()) as { error: string }).error).toMatch(/Up to 10 files per checklist item/)
+    })
+
+    it('limits open drafts per applicant', async () => {
+      for (let i = 0; i < MAX_OPEN_DRAFTS; i++) await create()
+      const res = await handleCreateApplication(await req('SYN-0001', 'POST', '/api/v1/applications', { json: { serviceCode: 'a' } }), deps)
+      expect(res.status).toBe(400)
+      expect(((await res.json()) as { error: string }).error).toMatch(/already have 10 drafts/)
+    })
+
+    it('tightens a document to medical at submit when the pinned rules reclassify its item', async () => {
+      const { id, receipt } = await readyClaim()
+      // A newer version, in force today, makes receipts medical; the first submit pins it.
+      const [svcA] = await db.select().from(schema.services).where(eq(schema.services.code, 'a'))
+      const reclassified = MEDICAL_RULES_V1.checklist.map((i) => (i.key === 'financial_documents' ? { ...i, sensitivity: 'medical' as const } : i))
+      const { publishRuleVersion, malaysiaDate } = await import('~/server/rules')
+      const v2 = await publishRuleVersion(db, 'a', { ...MEDICAL_RULES_V1, checklist: reclassified, effectiveFrom: malaysiaDate(), changeReason: 'Synthetic test: receipts are medical' }, { publishedBy: null })
+      expect(v2.serviceId).toBe(svcA!.id)
+      expect((await submit(id, { form: FORM_1_09_SELF, claimedAmount: '80' })).status).toBe(200)
+      expect((await appRow(id)).ruleVersionId).toBe(v2.id)
+      const [doc] = await db.select().from(schema.applicationDocuments).where(eq(schema.applicationDocuments.id, receipt))
+      expect(doc!.sensitivity).toBe('medical')
+      expect((await link(receipt, 'SYN-0301')).status).toBe(404)
+      expect((await link(receipt, 'SYN-0101')).status).toBe(200)
+    })
+
+    it('a stored document record cannot be rewritten, un-removed or loosened, even by the table owner', async () => {
+      const { receipt, medical } = await readyClaim()
+      const refused = async (q: Promise<unknown>, why: RegExp) => {
+        const e = await q.then(() => null, (err: unknown) => err as Error & { cause?: Error })
+        expect(String(e?.cause?.message ?? e?.message)).toMatch(why)
+      }
+      await refused(db.update(schema.applicationDocuments).set({ storageKey: 'applications/elsewhere.pdf' }).where(eq(schema.applicationDocuments.id, receipt)), /cannot be changed/)
+      await refused(db.update(schema.applicationDocuments).set({ sensitivity: 'normal' }).where(eq(schema.applicationDocuments.id, medical)), /only be tightened/)
+      await db.update(schema.applicationDocuments).set({ removedAt: new Date() }).where(eq(schema.applicationDocuments.id, receipt))
+      await refused(db.update(schema.applicationDocuments).set({ removedAt: null }).where(eq(schema.applicationDocuments.id, receipt)), /stays removed/)
     })
 
     it('the app role cannot delete documents or change audit events', async () => {

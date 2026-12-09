@@ -40,19 +40,30 @@ function latin1(bytes: Uint8Array): string {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString('latin1')
 }
 
+/** More pages than this in a 4 MB claim document is not plausible: the count is not stored. */
+const MAX_PLAUSIBLE_PAGES = 500
+
 /**
  * Pages in a PDF, for the paper-avoided KPI (an estimate, ARCHITECTURE §5).
- * Counts page objects; null if none can be found (e.g. compressed object
- * streams), rather than guessing.
+ * A heuristic, not a parser: counts page objects, or reads the page tree's
+ * /Count when the pages sit in compressed object streams. Null rather than a
+ * guess when neither is found or the number is implausible.
  */
 export function pdfPageCount(bytes: Uint8Array): number | null {
-  const n = latin1(bytes).match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0
-  return n > 0 ? Math.min(n, 32767) : null
+  const text = latin1(bytes)
+  let n = text.match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0
+  if (n === 0) {
+    const counts = [...text.matchAll(/\/Type\s*\/Pages\b[^>]*?\/Count\s+(\d{1,6})|\/Count\s+(\d{1,6})[^>]*?\/Type\s*\/Pages\b/g)].map((m) => Number(m[1] ?? m[2]))
+    n = counts.length > 0 ? Math.max(...counts) : 0
+  }
+  return n > 0 && n <= MAX_PLAUSIBLE_PAGES ? n : null
 }
 
 /**
  * Scripts in a PDF can run in some viewers. Claim documents never need them,
- * so a PDF with JavaScript or a launch action is refused.
+ * so a PDF with JavaScript or a launch action is refused. Best effort only:
+ * an action hidden in a compressed stream or an escaped name passes. Files
+ * are served from the storage domain, never from the app's own origin.
  */
 export function pdfHasActiveContent(bytes: Uint8Array): boolean {
   // A JavaScript action always names `/S /JavaScript`; `/JS` alone is too

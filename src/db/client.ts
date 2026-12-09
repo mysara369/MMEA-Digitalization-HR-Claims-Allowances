@@ -24,5 +24,7 @@ export type Db = ReturnType<typeof createDb>
  */
 export function createTransactionalDb(databaseUrl: string) {
   const pool = new Pool({ connectionString: databaseUrl, max: 1 })
+  // A dropped idle connection emits 'error'; without a listener that would crash the function.
+  pool.on('error', () => {})
   return { db: drizzlePool(pool, { schema }), close: () => pool.end() }
 }

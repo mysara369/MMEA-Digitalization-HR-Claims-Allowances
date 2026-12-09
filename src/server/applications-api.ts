@@ -136,7 +136,10 @@ export function handleUpload(request: Request, deps: ApplicationDeps, id: string
       throw new ApplicationError('storage_unavailable', 'Uploads are not available right now. Please try again later.')
     }
     // Refuse an oversized body before reading it. The form adds a little around the file.
-    const length = Number(request.headers.get('content-length') ?? '0')
+    // Browsers always send Content-Length for a form upload; without it the body can't be bounded before reading.
+    const lengthHeader = request.headers.get('content-length')
+    if (lengthHeader === null || !/^\d{1,12}$/.test(lengthHeader)) return json({ error: 'Send the file as a normal form upload.' }, 411)
+    const length = Number(lengthHeader)
     if (length > MAX_UPLOAD_BYTES + 64 * 1024) throw new ApplicationError('file_refused', 'The file is larger than 4 MB. Take the photo again or scan at a lower quality.')
     if (!request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) throw new ApplicationError('invalid', 'Send the file as a form upload.')
     let form: FormData

@@ -44,7 +44,8 @@ export class VercelBlobStore implements DocumentStore {
     try {
       // The delegation is scoped to this one object and to reading it.
       const token = await issueSignedToken({ pathname: key, operations: ['get'], validUntil: validUntil.getTime(), ...this.auth })
-      const { presignedUrl } = await presignUrl(token, { operation: 'get', pathname: key, access: 'private', validUntil: validUntil.getTime() })
+      // useCache false: read from origin storage, so no cached copy outlives the link.
+      const { presignedUrl } = await presignUrl(token, { operation: 'get', pathname: key, access: 'private', validUntil: validUntil.getTime(), useCache: false })
       return presignedUrl
     } catch {
       throw new DocumentStoreError('unavailable')

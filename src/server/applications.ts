@@ -16,7 +16,7 @@
 // - Nothing is deleted: removing a document marks its row. Links are never
 //   logged or stored.
 import { randomUUID, createHash } from 'node:crypto'
-import { and, asc, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import type { DocumentStore } from '../adapters/storage/document-store.ts'
 import * as schema from '../db/schema.ts'
@@ -66,6 +66,11 @@ export class ApplicationError extends Error {
 }
 
 const NOT_FOUND = 'Application not found.'
+/** Storage is never deleted from, so cap what one application can hold. */
+export const MAX_DOCUMENTS_PER_APPLICATION = 40
+export const MAX_DOCUMENTS_PER_ITEM = 10
+/** Unsubmitted drafts one applicant may have open at once. */
+export const MAX_OPEN_DRAFTS = 10
 const EDITABLE: readonly Status[] = ['draft', 'returned']
 
 // ---------------------------------------------------------------------------
@@ -76,7 +81,8 @@ const EDITABLE: readonly Status[] = ['draft', 'returned']
 export const formInput = z.record(z.string().regex(FIELD_PATTERN), z.string().trim().max(PATIENT_NAME_MAX)).refine((r) => Object.keys(r).length <= 20, 'Too many answers')
 
 export const draftInput = z.strictObject({
-  form: formInput.default({}),
+  /** Always the whole form: saving replaces the answers, so a missing form is refused rather than wiping them. */
+  form: formInput,
   /** Ringgit as typed, e.g. "1,234.50". Parsed to whole sen on the server. */
   claimedAmount: z.string().trim().max(20).optional(),
 })
@@ -302,6 +308,11 @@ export async function createApplication(db: AppDb, p: Principal, serviceCode: st
     throw e
   }
   if (!hasRole(p, 'applicant', { rcId: p.rcId, serviceId })) throw new ApplicationError('forbidden', 'Your role does not include applying for this service.')
+  const [{ drafts } = { drafts: 0 }] = await db
+    .select({ drafts: count() })
+    .from(schema.applications)
+    .where(and(eq(schema.applications.applicantUserId, p.userId), eq(schema.applications.status, 'draft')))
+  if (drafts >= MAX_OPEN_DRAFTS) throw new ApplicationError('invalid', `You already have ${MAX_OPEN_DRAFTS} drafts. Submit or continue one of them first.`)
   return db.transaction(async (tx) => {
     const [app] = await tx.insert(schema.applications).values({ applicantUserId: p.userId, rcId: p.rcId, serviceId }).returning({ id: schema.applications.id })
     await tx.insert(schema.workflowEvents).values({ applicationId: app!.id, actorUserId: p.userId, actorRole: 'applicant', action: 'create', fromStatus: null, toStatus: 'draft', channel })
@@ -361,6 +372,11 @@ export async function addDocument(
   const doc = await db.transaction(async (tx) => {
     const locked = await loadOwn(tx, p, id, { lock: true })
     assertEditable(locked.app)
+    const current = await activeDocuments(tx, l.app.id)
+    if (current.length >= MAX_DOCUMENTS_PER_APPLICATION) throw new ApplicationError('invalid', `An application can hold up to ${MAX_DOCUMENTS_PER_APPLICATION} files. Remove one first.`)
+    if (current.filter((d) => d.docType === item.key).length >= MAX_DOCUMENTS_PER_ITEM) {
+      throw new ApplicationError('invalid', `Up to ${MAX_DOCUMENTS_PER_ITEM} files per checklist item. Combine pages into one PDF, or remove one first.`)
+    }
     const [row] = await tx
       .insert(schema.applicationDocuments)
       .values({
@@ -466,6 +482,15 @@ export async function submitApplication(db: AppDb, p: Principal, id: string, inp
     const t = decideTransition(toEngineRule(v), { status: l.app.status, currentStep: l.app.currentStep, applicantUserId: l.app.applicantUserId }, { action: 'submit', actorUserId: p.userId, actorRole: 'applicant' }, [])
     if (!t.ok) throw new ApplicationError('not_editable', 'This application cannot be submitted now.')
 
+    // Sensitivity follows the pinned rules: a document uploaded under an older
+    // version whose item is now medical (or no longer on the checklist) is
+    // tightened to medical, so a role the pinned rules exclude can't open it.
+    for (const d of docs) {
+      if (effectiveSensitivity(d.sensitivity, d.docType, v.checklist) !== d.sensitivity) {
+        await tx.update(schema.applicationDocuments).set({ sensitivity: 'medical' }).where(eq(schema.applicationDocuments.id, d.id))
+      }
+    }
+
     const now = new Date()
     await tx
       .update(schema.applications)
@@ -504,6 +529,18 @@ export async function submitApplication(db: AppDb, p: Principal, id: string, inp
  * held for the application's RC and service, and the application must be
  * submitted (staff never see drafts).
  */
+/**
+ * The stricter of the stored sensitivity and what the rule version says for
+ * the document's checklist item. A document whose item is not in the version
+ * is treated as medical (the strictest).
+ */
+export function effectiveSensitivity(stored: string, docType: string, checklist: readonly schema.ChecklistItem[] | null): 'normal' | 'medical' {
+  if (stored === 'medical') return 'medical'
+  if (!checklist) return stored === 'normal' ? 'normal' : 'medical'
+  const item = checklist.find((i) => i.key === docType)
+  return item?.sensitivity === 'normal' ? 'normal' : 'medical'
+}
+
 export function mayOpenDocument(
   p: Principal,
   app: { applicantUserId: string; rcId: number; serviceId: number; status: Status },
@@ -535,12 +572,12 @@ export async function documentLink(
   }
   if (!z.uuid().safeParse(documentId).success) throw notFound()
   const [row] = await db
-    .select({ doc: schema.applicationDocuments, app: schema.applications, access: schema.serviceRuleVersions.documentAccess })
+    .select({ doc: schema.applicationDocuments, app: schema.applications, access: schema.serviceRuleVersions.documentAccess, checklist: schema.serviceRuleVersions.checklist })
     .from(schema.applicationDocuments)
     .innerJoin(schema.applications, eq(schema.applications.id, schema.applicationDocuments.applicationId))
     .leftJoin(schema.serviceRuleVersions, eq(schema.serviceRuleVersions.id, schema.applications.ruleVersionId))
     .where(and(eq(schema.applicationDocuments.id, documentId), isNull(schema.applicationDocuments.removedAt)))
-  if (!row || !mayOpenDocument(p, row.app, row.doc.sensitivity, row.access)) throw notFound()
+  if (!row || !mayOpenDocument(p, row.app, effectiveSensitivity(row.doc.sensitivity, row.doc.docType, row.checklist), row.access)) throw notFound()
 
   const validUntil = new Date((opts.now ?? new Date()).getTime() + LINK_TTL_SECONDS * 1000)
   let url: string

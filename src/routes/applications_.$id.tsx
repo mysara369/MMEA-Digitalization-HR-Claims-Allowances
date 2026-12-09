@@ -19,10 +19,22 @@ export const Route = createFileRoute('/applications_/$id')({
     const data = await fetchApplication({ data: { id: params.id } })
     if ('signedOut' in data) throw redirect({ to: '/sign-in' })
     if ('notFound' in data) throw notFound()
+    if ('unavailable' in data) throw new Error(data.unavailable)
     return data
   },
   head: () => ({ meta: [{ title: 'Application · eHARMONY' }] }),
   component: Page,
+  errorComponent: ({ error }) => (
+    <main className="page">
+      <h1>This application can't be shown right now</h1>
+      <p className="error" role="alert">
+        {error instanceof Error ? error.message : "Please try again later."}
+      </p>
+      <p>
+        <a href="/applications">Back to my applications</a>
+      </p>
+    </main>
+  ),
   notFoundComponent: () => (
     <main className="page">
       <h1>Application not found</h1>

@@ -28,10 +28,16 @@ export const PATIENT_RELATIONSHIP_FIELD = 'patient_relationship'
 export const PATIENT_NAME_FIELD = 'patient_name'
 export const PATIENT_NAME_MAX = 120
 
-/** Options that make no document required, by field. Yes/no fields get "no" automatically. */
+/**
+ * Options that make no document required, by field. Yes/no fields get "no"
+ * automatically. Any other field gets no extra option, so the applicant must
+ * pick one of the values the rules name and can't skip a document by
+ * answering "none of these". Known deviation from "rules live in config":
+ * this list and the patient-name rule below are code until ticket 12 adds
+ * form options to the rule version.
+ */
 const EXTRA_OPTIONS: Record<string, string[]> = {
   patient_relationship: ['self'],
-  claim_form: [],
 }
 
 const QUESTION_LABELS: Record<string, string> = {
@@ -73,7 +79,7 @@ export function questionsFor(checklist: readonly ChecklistLike[]): Question[] {
     values.set(c.field, seen)
   }
   return [...values].map(([field, named]) => {
-    const extra = named.length === 1 && named[0] === 'yes' ? ['no'] : (EXTRA_OPTIONS[field] ?? ['other'])
+    const extra = named.length === 1 && named[0] === 'yes' ? ['no'] : (EXTRA_OPTIONS[field] ?? [])
     const all = [...extra.filter((v) => !named.includes(v) && v === 'self'), ...named, ...extra.filter((v) => !named.includes(v) && v !== 'self')]
     return {
       field,

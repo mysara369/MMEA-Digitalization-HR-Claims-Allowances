@@ -35,7 +35,7 @@ export const fetchStartableServices = createServerFn({ method: 'GET' }).handler(
 
 export const fetchApplication = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string().max(64) }))
-  .handler(async ({ data }): Promise<{ application: ApplicationView } | { signedOut: true } | { notFound: true }> => {
+  .handler(async ({ data }): Promise<{ application: ApplicationView } | { signedOut: true } | { notFound: true } | { unavailable: string }> => {
     const deps = depsOrFail()
     const p = await authenticate(getRequest(), deps)
     if (!p) return { signedOut: true }
@@ -43,6 +43,8 @@ export const fetchApplication = createServerFn({ method: 'GET' })
       return { application: await getOwnApplication(deps.db, p, data.id) }
     } catch (e) {
       if (e instanceof ApplicationError && e.code === 'not_found') return { notFound: true }
+      // The service's rules are no longer in force: say so instead of failing the page.
+      if (e instanceof ApplicationError && e.code === 'service_closed') return { unavailable: e.message }
       throw e
     }
   })
