@@ -19,13 +19,23 @@ import { Route as QueueRouteImport } from './routes/queue'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiLocalFilesRouteImport } from './routes/api/local-files'
+import { Route as ApplicationsIdRouteImport } from './routes/applications_.$id'
+import { Route as ApplicationsNewRouteImport } from './routes/applications_.new'
 import { Route as ApiAuthSignInRouteImport } from './routes/api/auth/sign-in'
 import { Route as ApiAuthSignOutRouteImport } from './routes/api/auth/sign-out'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiV1QueueRouteImport } from './routes/api/v1/queue'
 import { Route as MockHrmisV1SplatRouteImport } from './routes/mock-hrmis/v1/$'
+import { Route as ApiV1ApplicationsIndexRouteImport } from './routes/api/v1/applications/index'
+import { Route as ApiV1ApplicationsIdRouteImport } from './routes/api/v1/applications/$id'
+import { Route as ApiV1MeDependantsRouteImport } from './routes/api/v1/me/dependants'
 import { Route as ApiV1ServicesIndexRouteImport } from './routes/api/v1/services/index'
 import { Route as ApiV1ServicesIdRouteImport } from './routes/api/v1/services/$id'
+import { Route as ApiV1ApplicationsIdSubmitRouteImport } from './routes/api/v1/applications/$id/submit'
+import { Route as ApiV1DocumentsIdLinkRouteImport } from './routes/api/v1/documents/$id/link'
+import { Route as ApiV1ApplicationsIdDocumentsIndexRouteImport } from './routes/api/v1/applications/$id/documents/index'
+import { Route as ApiV1ApplicationsIdDocumentsDocumentIdRouteImport } from './routes/api/v1/applications/$id/documents/$documentId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -77,6 +87,21 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLocalFilesRoute = ApiLocalFilesRouteImport.update({
+  id: '/api/local-files',
+  path: '/api/local-files',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApplicationsIdRoute = ApplicationsIdRouteImport.update({
+  id: '/applications_/$id',
+  path: '/applications/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApplicationsNewRoute = ApplicationsNewRouteImport.update({
+  id: '/applications_/new',
+  path: '/applications/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSignInRoute = ApiAuthSignInRouteImport.update({
   id: '/api/auth/sign-in',
   path: '/api/auth/sign-in',
@@ -102,6 +127,21 @@ const MockHrmisV1SplatRoute = MockHrmisV1SplatRouteImport.update({
   path: '/mock-hrmis/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ApplicationsIndexRoute = ApiV1ApplicationsIndexRouteImport.update({
+  id: '/api/v1/applications/',
+  path: '/api/v1/applications/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ApplicationsIdRoute = ApiV1ApplicationsIdRouteImport.update({
+  id: '/api/v1/applications/$id',
+  path: '/api/v1/applications/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1MeDependantsRoute = ApiV1MeDependantsRouteImport.update({
+  id: '/dependants',
+  path: '/dependants',
+  getParentRoute: () => ApiV1MeRoute,
+} as any)
 const ApiV1ServicesIndexRoute = ApiV1ServicesIndexRouteImport.update({
   id: '/api/v1/services/',
   path: '/api/v1/services/',
@@ -112,6 +152,29 @@ const ApiV1ServicesIdRoute = ApiV1ServicesIdRouteImport.update({
   path: '/api/v1/services/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1ApplicationsIdSubmitRoute =
+  ApiV1ApplicationsIdSubmitRouteImport.update({
+    id: '/submit',
+    path: '/submit',
+    getParentRoute: () => ApiV1ApplicationsIdRoute,
+  } as any)
+const ApiV1DocumentsIdLinkRoute = ApiV1DocumentsIdLinkRouteImport.update({
+  id: '/api/v1/documents/$id/link',
+  path: '/api/v1/documents/$id/link',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1ApplicationsIdDocumentsIndexRoute =
+  ApiV1ApplicationsIdDocumentsIndexRouteImport.update({
+    id: '/documents/',
+    path: '/documents/',
+    getParentRoute: () => ApiV1ApplicationsIdRoute,
+  } as any)
+const ApiV1ApplicationsIdDocumentsDocumentIdRoute =
+  ApiV1ApplicationsIdDocumentsDocumentIdRouteImport.update({
+    id: '/documents/$documentId',
+    path: '/documents/$documentId',
+    getParentRoute: () => ApiV1ApplicationsIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -124,13 +187,23 @@ export interface FileRoutesByFullPath {
   '/services': typeof ServicesRoute
   '/sign-in': typeof SignInRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/local-files': typeof ApiLocalFilesRoute
+  '/applications/$id': typeof ApplicationsIdRoute
+  '/applications/new': typeof ApplicationsNewRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
-  '/api/v1/me': typeof ApiV1MeRoute
+  '/api/v1/me': typeof ApiV1MeRouteWithChildren
   '/api/v1/queue': typeof ApiV1QueueRoute
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
+  '/api/v1/applications/$id': typeof ApiV1ApplicationsIdRouteWithChildren
+  '/api/v1/me/dependants': typeof ApiV1MeDependantsRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
+  '/api/v1/applications/': typeof ApiV1ApplicationsIndexRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
+  '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
+  '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
+  '/api/v1/applications/$id/documents/': typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -143,13 +216,23 @@ export interface FileRoutesByTo {
   '/services': typeof ServicesRoute
   '/sign-in': typeof SignInRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/local-files': typeof ApiLocalFilesRoute
+  '/applications/$id': typeof ApplicationsIdRoute
+  '/applications/new': typeof ApplicationsNewRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
-  '/api/v1/me': typeof ApiV1MeRoute
+  '/api/v1/me': typeof ApiV1MeRouteWithChildren
   '/api/v1/queue': typeof ApiV1QueueRoute
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
+  '/api/v1/applications/$id': typeof ApiV1ApplicationsIdRouteWithChildren
+  '/api/v1/me/dependants': typeof ApiV1MeDependantsRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
+  '/api/v1/applications': typeof ApiV1ApplicationsIndexRoute
   '/api/v1/services': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
+  '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
+  '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
+  '/api/v1/applications/$id/documents': typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -163,13 +246,23 @@ export interface FileRoutesById {
   '/services': typeof ServicesRoute
   '/sign-in': typeof SignInRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/local-files': typeof ApiLocalFilesRoute
+  '/applications_/$id': typeof ApplicationsIdRoute
+  '/applications_/new': typeof ApplicationsNewRoute
   '/api/auth/sign-in': typeof ApiAuthSignInRoute
   '/api/auth/sign-out': typeof ApiAuthSignOutRoute
-  '/api/v1/me': typeof ApiV1MeRoute
+  '/api/v1/me': typeof ApiV1MeRouteWithChildren
   '/api/v1/queue': typeof ApiV1QueueRoute
   '/mock-hrmis/v1/$': typeof MockHrmisV1SplatRoute
+  '/api/v1/applications/$id': typeof ApiV1ApplicationsIdRouteWithChildren
+  '/api/v1/me/dependants': typeof ApiV1MeDependantsRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
+  '/api/v1/applications/': typeof ApiV1ApplicationsIndexRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
+  '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
+  '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
+  '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
+  '/api/v1/applications/$id/documents/': typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -184,13 +277,23 @@ export interface FileRouteTypes {
     | '/services'
     | '/sign-in'
     | '/api/health'
+    | '/api/local-files'
+    | '/applications/$id'
+    | '/applications/new'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
     | '/api/v1/me'
     | '/api/v1/queue'
     | '/mock-hrmis/v1/$'
+    | '/api/v1/applications/$id'
+    | '/api/v1/me/dependants'
     | '/api/v1/services/$id'
+    | '/api/v1/applications/'
     | '/api/v1/services/'
+    | '/api/v1/applications/$id/submit'
+    | '/api/v1/documents/$id/link'
+    | '/api/v1/applications/$id/documents/$documentId'
+    | '/api/v1/applications/$id/documents/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -203,13 +306,23 @@ export interface FileRouteTypes {
     | '/services'
     | '/sign-in'
     | '/api/health'
+    | '/api/local-files'
+    | '/applications/$id'
+    | '/applications/new'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
     | '/api/v1/me'
     | '/api/v1/queue'
     | '/mock-hrmis/v1/$'
+    | '/api/v1/applications/$id'
+    | '/api/v1/me/dependants'
     | '/api/v1/services/$id'
+    | '/api/v1/applications'
     | '/api/v1/services'
+    | '/api/v1/applications/$id/submit'
+    | '/api/v1/documents/$id/link'
+    | '/api/v1/applications/$id/documents/$documentId'
+    | '/api/v1/applications/$id/documents'
   id:
     | '__root__'
     | '/'
@@ -222,13 +335,23 @@ export interface FileRouteTypes {
     | '/services'
     | '/sign-in'
     | '/api/health'
+    | '/api/local-files'
+    | '/applications_/$id'
+    | '/applications_/new'
     | '/api/auth/sign-in'
     | '/api/auth/sign-out'
     | '/api/v1/me'
     | '/api/v1/queue'
     | '/mock-hrmis/v1/$'
+    | '/api/v1/applications/$id'
+    | '/api/v1/me/dependants'
     | '/api/v1/services/$id'
+    | '/api/v1/applications/'
     | '/api/v1/services/'
+    | '/api/v1/applications/$id/submit'
+    | '/api/v1/documents/$id/link'
+    | '/api/v1/applications/$id/documents/$documentId'
+    | '/api/v1/applications/$id/documents/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -242,13 +365,19 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   SignInRoute: typeof SignInRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiLocalFilesRoute: typeof ApiLocalFilesRoute
+  ApplicationsIdRoute: typeof ApplicationsIdRoute
+  ApplicationsNewRoute: typeof ApplicationsNewRoute
   ApiAuthSignInRoute: typeof ApiAuthSignInRoute
   ApiAuthSignOutRoute: typeof ApiAuthSignOutRoute
-  ApiV1MeRoute: typeof ApiV1MeRoute
+  ApiV1MeRoute: typeof ApiV1MeRouteWithChildren
   ApiV1QueueRoute: typeof ApiV1QueueRoute
   MockHrmisV1SplatRoute: typeof MockHrmisV1SplatRoute
+  ApiV1ApplicationsIdRoute: typeof ApiV1ApplicationsIdRouteWithChildren
   ApiV1ServicesIdRoute: typeof ApiV1ServicesIdRoute
+  ApiV1ApplicationsIndexRoute: typeof ApiV1ApplicationsIndexRoute
   ApiV1ServicesIndexRoute: typeof ApiV1ServicesIndexRoute
+  ApiV1DocumentsIdLinkRoute: typeof ApiV1DocumentsIdLinkRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -323,6 +452,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/local-files': {
+      id: '/api/local-files'
+      path: '/api/local-files'
+      fullPath: '/api/local-files'
+      preLoaderRoute: typeof ApiLocalFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/applications_/$id': {
+      id: '/applications_/$id'
+      path: '/applications/$id'
+      fullPath: '/applications/$id'
+      preLoaderRoute: typeof ApplicationsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/applications_/new': {
+      id: '/applications_/new'
+      path: '/applications/new'
+      fullPath: '/applications/new'
+      preLoaderRoute: typeof ApplicationsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/sign-in': {
       id: '/api/auth/sign-in'
       path: '/api/auth/sign-in'
@@ -358,6 +508,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MockHrmisV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/applications/': {
+      id: '/api/v1/applications/'
+      path: '/api/v1/applications'
+      fullPath: '/api/v1/applications/'
+      preLoaderRoute: typeof ApiV1ApplicationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/applications/$id': {
+      id: '/api/v1/applications/$id'
+      path: '/api/v1/applications/$id'
+      fullPath: '/api/v1/applications/$id'
+      preLoaderRoute: typeof ApiV1ApplicationsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/me/dependants': {
+      id: '/api/v1/me/dependants'
+      path: '/dependants'
+      fullPath: '/api/v1/me/dependants'
+      preLoaderRoute: typeof ApiV1MeDependantsRouteImport
+      parentRoute: typeof ApiV1MeRoute
+    }
     '/api/v1/services/': {
       id: '/api/v1/services/'
       path: '/api/v1/services'
@@ -372,8 +543,64 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ServicesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/applications/$id/submit': {
+      id: '/api/v1/applications/$id/submit'
+      path: '/submit'
+      fullPath: '/api/v1/applications/$id/submit'
+      preLoaderRoute: typeof ApiV1ApplicationsIdSubmitRouteImport
+      parentRoute: typeof ApiV1ApplicationsIdRoute
+    }
+    '/api/v1/documents/$id/link': {
+      id: '/api/v1/documents/$id/link'
+      path: '/api/v1/documents/$id/link'
+      fullPath: '/api/v1/documents/$id/link'
+      preLoaderRoute: typeof ApiV1DocumentsIdLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/applications/$id/documents/': {
+      id: '/api/v1/applications/$id/documents/'
+      path: '/documents'
+      fullPath: '/api/v1/applications/$id/documents/'
+      preLoaderRoute: typeof ApiV1ApplicationsIdDocumentsIndexRouteImport
+      parentRoute: typeof ApiV1ApplicationsIdRoute
+    }
+    '/api/v1/applications/$id/documents/$documentId': {
+      id: '/api/v1/applications/$id/documents/$documentId'
+      path: '/documents/$documentId'
+      fullPath: '/api/v1/applications/$id/documents/$documentId'
+      preLoaderRoute: typeof ApiV1ApplicationsIdDocumentsDocumentIdRouteImport
+      parentRoute: typeof ApiV1ApplicationsIdRoute
+    }
   }
 }
+
+interface ApiV1MeRouteChildren {
+  ApiV1MeDependantsRoute: typeof ApiV1MeDependantsRoute
+}
+
+const ApiV1MeRouteChildren: ApiV1MeRouteChildren = {
+  ApiV1MeDependantsRoute: ApiV1MeDependantsRoute,
+}
+
+const ApiV1MeRouteWithChildren =
+  ApiV1MeRoute._addFileChildren(ApiV1MeRouteChildren)
+
+interface ApiV1ApplicationsIdRouteChildren {
+  ApiV1ApplicationsIdSubmitRoute: typeof ApiV1ApplicationsIdSubmitRoute
+  ApiV1ApplicationsIdDocumentsDocumentIdRoute: typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
+  ApiV1ApplicationsIdDocumentsIndexRoute: typeof ApiV1ApplicationsIdDocumentsIndexRoute
+}
+
+const ApiV1ApplicationsIdRouteChildren: ApiV1ApplicationsIdRouteChildren = {
+  ApiV1ApplicationsIdSubmitRoute: ApiV1ApplicationsIdSubmitRoute,
+  ApiV1ApplicationsIdDocumentsDocumentIdRoute:
+    ApiV1ApplicationsIdDocumentsDocumentIdRoute,
+  ApiV1ApplicationsIdDocumentsIndexRoute:
+    ApiV1ApplicationsIdDocumentsIndexRoute,
+}
+
+const ApiV1ApplicationsIdRouteWithChildren =
+  ApiV1ApplicationsIdRoute._addFileChildren(ApiV1ApplicationsIdRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -386,13 +613,19 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   SignInRoute: SignInRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiLocalFilesRoute: ApiLocalFilesRoute,
+  ApplicationsIdRoute: ApplicationsIdRoute,
+  ApplicationsNewRoute: ApplicationsNewRoute,
   ApiAuthSignInRoute: ApiAuthSignInRoute,
   ApiAuthSignOutRoute: ApiAuthSignOutRoute,
-  ApiV1MeRoute: ApiV1MeRoute,
+  ApiV1MeRoute: ApiV1MeRouteWithChildren,
   ApiV1QueueRoute: ApiV1QueueRoute,
   MockHrmisV1SplatRoute: MockHrmisV1SplatRoute,
+  ApiV1ApplicationsIdRoute: ApiV1ApplicationsIdRouteWithChildren,
   ApiV1ServicesIdRoute: ApiV1ServicesIdRoute,
+  ApiV1ApplicationsIndexRoute: ApiV1ApplicationsIndexRoute,
   ApiV1ServicesIndexRoute: ApiV1ServicesIndexRoute,
+  ApiV1DocumentsIdLinkRoute: ApiV1DocumentsIdLinkRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
