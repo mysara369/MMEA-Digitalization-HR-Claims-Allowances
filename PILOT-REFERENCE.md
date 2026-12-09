@@ -41,7 +41,7 @@ The masterlist gives rules, forms and approver only. Eligibility, verifier steps
 1. Pension (e) and resignation (d): limit to the agency side (checklist, completeness, KP approval for resignation, tracking, handover to JPA/HRMIS), or swap for real claims. Consider renaming the pilot "5 HR services". *Recommended: agency side only.* **Interim, 3 Dec 2026:** no code for (d) or (e) in the first tickets. Ticket 16 is a paper scope decision for resignation (agency-side checklist and handover only); pension is deferred. Still open: how the capstone describes "5 HR services" when three are built and one is designed on paper (decision 17).
 2. Sick leave (c): confirm HRMIS covers routine sick leave in APMM. *Recommended: narrow to >90 days, extended (KDN) and Tibi/Kusta/Barah.* **Interim, 3 Dec 2026:** deferred; not built in version 1's first tickets.
 3. Coat (b3): find the governing circular or drop it.
-4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2024. **Sources received 4 Dec 2026**; summary held privately until it's agreed what can be published.
+4. Ceremonial attire (b1): confirm eligibility after the JPA letter of 6 Aug 2024. **Sources received 4 Dec 2026.** Public facts and open points: `docs/sources/ceremonial-attire.md`; what the agency letters say is in the private project files.
 5. Confirm what KP, KJ, PSM and PPSM stand for in APMM.
 6. Agree a target TAT per service with HR and Finance.
 7. Obtain the BSM-CP-PK process documents and SS checklists. **Done for (a), 4 Dec 2026** (BSM-CP-PK-2026/20, BSM-CP-SS-2026/33); **received for (b2) and (b1), 4 Dec 2026** (BSM-CP-PK-2026/19 and 2026/18).
