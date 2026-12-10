@@ -24,6 +24,7 @@ import {
   type Channel,
 } from './applications.ts'
 import { MESSAGES, sameOrigin, withApiAuth, type AuthDeps } from './auth/handlers.ts'
+import { getReview, ReviewError } from './review.ts'
 import type { Principal } from './auth/principal.ts'
 import { hitRateLimit, LIMITS, type AppDb } from './rate-limit.ts'
 import { MAX_UPLOAD_BYTES } from './upload-file.ts'
@@ -102,10 +103,23 @@ export function handleCreateApplication(request: Request, deps: ApplicationDeps)
 
 /**
  * GET /api/v1/applications/{id}: the applicant's own application with its
- * checklist, answers and documents. Assigned staff get theirs with ticket 7.
+ * checklist, answers and documents; or, for staff in scope, the review view
+ * with history and the actions open to them (ticket 7). "Not found" otherwise.
  */
 export function handleGetApplication(request: Request, deps: ApplicationDeps, id: string): Promise<Response> {
-  return guarded(request, deps, { write: false }, async (p, db) => json({ application: await getOwnApplication(db, p, id) }, 200))
+  return guarded(request, deps, { write: false }, async (p, db) => {
+    try {
+      return json({ application: await getOwnApplication(db, p, id) }, 200)
+    } catch (e) {
+      if (!(e instanceof ApplicationError && e.code === 'not_found')) throw e
+    }
+    try {
+      return json({ review: await getReview(db, p, id) }, 200)
+    } catch (e) {
+      if (e instanceof ReviewError && e.code === 'not_found') throw new ApplicationError('not_found', 'Application not found.')
+      throw e
+    }
+  })
 }
 
 /** PATCH /api/v1/applications/{id}: save the draft's answers and amount. */

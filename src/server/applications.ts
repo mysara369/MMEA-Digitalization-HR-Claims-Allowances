@@ -97,13 +97,14 @@ export const createInput = z.strictObject({ serviceCode: z.string().max(30) })
 
 type AppRow = typeof schema.applications.$inferSelect
 
-interface Loaded {
+export interface Loaded {
   app: AppRow
   serviceCode: string
   serviceName: string
 }
 
-async function loadApplication(db: AppDb, id: string, opts: { lock?: boolean } = {}): Promise<Loaded | null> {
+/** Any application by id, with no access check: callers check ownership (here) or assignment (review.ts). */
+export async function loadApplication(db: AppDb, id: string, opts: { lock?: boolean } = {}): Promise<Loaded | null> {
   if (!z.uuid().safeParse(id).success) return null
   const q = db
     .select({ app: schema.applications, serviceCode: schema.services.code, serviceName: schema.services.name })
@@ -122,7 +123,7 @@ async function loadOwn(db: AppDb, p: Principal, id: string, opts: { lock?: boole
 }
 
 /** The pinned version once submitted; the version in force today while a draft. */
-async function rulesFor(db: AppDb, l: Loaded, onDate: string = malaysiaDate()): Promise<RuleVersion> {
+export async function rulesFor(db: AppDb, l: Loaded, onDate: string = malaysiaDate()): Promise<RuleVersion> {
   const v = l.app.ruleVersionId ? await getRuleVersion(db, l.app.ruleVersionId) : await getRuleVersionInForce(db, l.serviceCode, onDate)
   if (!v) throw new ApplicationError('service_closed', 'This service has no published rules in force, so the application cannot continue.')
   return v
@@ -211,6 +212,8 @@ export interface ApplicationView {
   missing: { key: string; label: string }[]
   createdAt: string
   submittedAt: string | null
+  /** While Returned: why, from the latest return event (ticket 7), so the applicant knows what to fix. */
+  lastReturn: { reasonCode: string; reasonLabel: string; comment: string; at: string } | null
 }
 
 async function activeDocuments(db: AppDb, applicationId: string) {
@@ -221,7 +224,8 @@ async function activeDocuments(db: AppDb, applicationId: string) {
     .orderBy(asc(schema.applicationDocuments.createdAt))
 }
 
-async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
+/** The application as its owner sees it. Staff screens build on it after their own access check (review.ts). */
+export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
   const v = await rulesFor(db, l)
   const [who] = await db
     .select({ serviceNo: schema.users.serviceNo, fullName: schema.personnelRef.fullName, rcCode: schema.responsibilityCentres.code, rcName: schema.responsibilityCentres.name })
@@ -231,6 +235,15 @@ async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     .where(eq(schema.users.id, l.app.applicantUserId))
   const docs = await activeDocuments(db, l.app.id)
   const form = l.app.formData ?? {}
+  const [ret] =
+    l.app.status === 'returned'
+      ? await db
+          .select({ reasonCode: schema.workflowEvents.reasonCode, comment: schema.workflowEvents.comment, at: schema.workflowEvents.createdAt })
+          .from(schema.workflowEvents)
+          .where(and(eq(schema.workflowEvents.applicationId, l.app.id), eq(schema.workflowEvents.action, 'return')))
+          .orderBy(desc(schema.workflowEvents.createdAt), desc(schema.workflowEvents.id))
+          .limit(1)
+      : []
   const amountRequired = needsAmount(v)
   return {
     id: l.app.id,
@@ -255,6 +268,14 @@ async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     missing: missingItems(v.checklist, form, new Set(docs.map((d) => d.docType))).map((i) => ({ key: i.key, label: i.label })),
     createdAt: l.app.createdAt.toISOString(),
     submittedAt: l.app.submittedAt?.toISOString() ?? null,
+    lastReturn: ret
+      ? {
+          reasonCode: ret.reasonCode ?? '',
+          reasonLabel: v.returnReasonCodes.find((r) => r.code === ret.reasonCode)?.label ?? ret.reasonCode ?? '',
+          comment: ret.comment ?? '',
+          at: ret.at.toISOString(),
+        }
+      : null,
   }
 }
 

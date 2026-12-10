@@ -17,9 +17,10 @@ import { LocalTestProvider, localSubject } from '~/adapters/identity/local-test-
 import { NeonAuthProvider } from '~/adapters/identity/neon-auth-provider'
 import * as schema from '~/db/schema'
 import { seed, SYNTHETIC_USERS } from '~/db/seed'
+import { handleQueue } from '~/server/review-api'
 import { HOME_BY_ROLE, PAGE_ROLES, ROLES } from '~/lib/pages'
 import { authDepsFromEnv } from '~/server/auth/deps'
-import { authenticate, handleMe, handleQueue, handleSignIn, handleSignOut, MESSAGES, pageAccess, type AuthDeps } from '~/server/auth/handlers'
+import { authenticate, handleMe, handleSignIn, handleSignOut, MESSAGES, pageAccess, type AuthDeps } from '~/server/auth/handlers'
 import { hasRole, homePath, type Principal } from '~/server/auth/principal'
 import { createSessionToken, readSessionCookie, SESSION_TTL_SECONDS, sessionSetCookie, verifySessionToken } from '~/server/auth/session'
 import { linkTestAccounts } from '~/server/auth/test-accounts'
@@ -36,6 +37,8 @@ const EXPECTED_HOME: Record<string, string> = {
   'SYN-0002': '/applications',
   'SYN-0003': '/applications',
   'SYN-0101': '/queue',
+  'SYN-0102': '/queue',
+  'SYN-0103': '/queue',
   'SYN-0201': '/queue',
   'SYN-0301': '/queue',
   'SYN-0401': '/dashboard',
@@ -278,7 +281,7 @@ dbSuite('ticket 3: sign-in, roles and rate limits on Postgres', () => {
       expect([...roles].sort()).toEqual([...ROLES].sort())
     })
 
-    it('a verifier gets the (empty until ticket 7) queue', async () => {
+    it('a verifier gets the queue (empty: nothing has been submitted here)', async () => {
       const res = await handleQueue(apiRequest('/api/v1/queue', await cookieFor('SYN-0101')), deps)
       expect(res.status).toBe(200)
       expect(await res.json()).toEqual({ items: [] })

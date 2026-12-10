@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound, redirect, useRouter } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
+import { DocumentLinkButton } from '~/components/DocumentLinkButton'
 import { SignedInPage } from '~/components/SignedInPage'
 import { fetchApplication } from '~/functions/applications'
 import { guardPage } from '~/functions/auth'
@@ -120,34 +121,6 @@ function Details({ a }: { a: ApplicationView }) {
   )
 }
 
-function DocumentLinkButton({ d, onError }: { d: DocumentView; onError: (m: string) => void }) {
-  const [busy, setBusy] = useState(false)
-  async function open() {
-    setBusy(true)
-    // Open the window first, inside the tap, so phone browsers don't block it.
-    const win = window.open('', '_blank')
-    try {
-      const res = await fetch(`/api/v1/documents/${d.id}/link`)
-      const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
-      if (!res.ok || !body.url) throw new Error(body.error ?? 'The document could not be opened.')
-      if (win) {
-        win.opener = null
-        win.location.href = body.url
-      } else window.location.href = body.url
-    } catch (e) {
-      win?.close()
-      onError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <button type="button" className="link-btn" onClick={open} disabled={busy}>
-      {busy ? 'Opening…' : 'View'}
-    </button>
-  )
-}
-
 function EditForm({ a }: { a: ApplicationView }) {
   const router = useRouter()
   const [form, setForm] = useState<Record<string, string>>(a.form)
@@ -251,7 +224,16 @@ function EditForm({ a }: { a: ApplicationView }) {
 
   return (
     <div className="form app-form">
-      {a.status === 'returned' && <p className="notice">This application was returned to you. Fix what the verifier asked for, then submit it again.</p>}
+      {a.status === 'returned' && (
+        <div className="notice" data-testid="returned">
+          <p style={{ margin: 0 }}>This application was returned to you. Fix what the verifier asked for, then submit it again.</p>
+          {a.lastReturn && (
+            <p style={{ margin: '0.5rem 0 0' }}>
+              <b>{a.lastReturn.reasonLabel}</b>: {a.lastReturn.comment}
+            </p>
+          )}
+        </div>
+      )}
       <Details a={a} />
 
       {a.questions.length > 0 && <h2 className="h2">About the claim</h2>}

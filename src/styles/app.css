@@ -74,3 +74,5 @@ a { color: #0b5cad; }
 .app-form .btn-go { background: #0b5cad; color: #fff; }
 .app-form .link-btn { background: none; border: 0; padding: 0.3rem 0; color: #0b5cad; font-weight: 400; }
 .app-form .kv dd { word-break: normal; }
+.app-form textarea { font: inherit; padding: 0.65rem; border: 1px solid #b8c1cc; border-radius: 6px; font-weight: 400; }
+.route q { display: block; margin: 0.2rem 0 0.5rem; color: #333; }
