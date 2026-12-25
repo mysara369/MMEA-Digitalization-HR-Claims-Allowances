@@ -1,4 +1,4 @@
-// Work queue, application review, and staff actions (tickets 7 and 8;
+// Work queue, application review, and staff actions (tickets 7 to 9;
 // ARCHITECTURE §3 Work queue and Application review, §4 `GET /queue` and
 // `POST /applications/{id}/actions`, §6).
 //
@@ -20,26 +20,30 @@
 //   cap, and a lower amount needs a comment (decided 25 Dec 2026). The amounts
 //   are written into the approve event's comment, because the audit log is
 //   append-only and `applications` is not.
-// - Verifier and approver steps are open (tickets 7 and 8). Finance actions
-//   (ticket 9) and `hand_over` (ticket 13) are refused until then.
+// - Finance marks an approved claim paid with the payment date and the Finance
+//   system's reference (ticket 9). That writes one `integration_outbox` row in
+//   the same transaction. No money moves and nothing is sent.
+// - `hand_over` (ticket 13) is refused until then.
 import { and, asc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import * as schema from '../db/schema.ts'
-import { ApplicationError, effectiveSensitivity, loadApplication, mayOpenDocument, rulesFor, viewOf, type ApplicationView, type Channel, type DocumentView } from './applications.ts'
+import { ApplicationError, effectiveSensitivity, loadApplication, mayOpenDocument, rulesFor, viewOf, type ApplicationView, type Channel, type DocumentView, type Loaded } from './applications.ts'
 import { formatSen } from '../lib/service-labels.ts'
 import type { Principal, Role } from './auth/principal.ts'
 import type { AppDb } from './rate-limit.ts'
+import { checkPayment, CLAIM_PAID, claimPaidPayload, type ClaimPaidPayload } from './payment.ts'
+import { malaysiaDate, type RuleVersion } from './rules.ts'
 import { decidedAtMyStep, holdsStep, mayViewAsStaff, stepHolder, verifiedThisSubmission, WAITING_STATUSES } from './step-access.ts'
 import { parseRinggitToSen } from './upload-file.ts'
-import { decideTransition, STEP_ROLES, type Action, type Refusal, type Status } from './workflow.ts'
+import { decidedEarlier, decideTransition, STEP_ROLES, type Action, type Refusal, type Status } from './workflow.ts'
 
 const NOT_FOUND = 'Application not found.'
 
-/** Actions this build accepts. Tickets 9 and 13 widen it. */
-export const ENABLED_ACTIONS: readonly Action[] = ['verify', 'return', 'approve', 'reject']
+/** Actions this build accepts. Ticket 13 adds `hand_over`. */
+export const ENABLED_ACTIONS: readonly Action[] = ['verify', 'return', 'approve', 'reject', 'mark_paid']
 
-/** The step roles whose actions this build accepts. */
-const ENABLED_STEP_ROLES: readonly Role[] = ['verifier', 'approver']
+/** Actions that count only for what the page showed, so they carry `seenEventId`. */
+const NEEDS_SEEN: readonly Action[] = ['approve', 'reject', 'mark_paid']
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -71,6 +75,8 @@ export interface QueueItem {
   status: Status
   step: { order: number; role: Role }
   claimedSen: number
+  /** Whole sen, once approved: what Finance pays. */
+  approvedSen: number | null
   /** When it reached this step (the latest event). */
   waitingSince: string
   /** The step's SLA in days, if the rule sets one (decision 6: empty for now). */
@@ -84,7 +90,7 @@ export const QUEUE_LIMIT = 200
  * The database applies status, step role, RC and service scope and the
  * step-holder rule (RC verifier at the first verifier step, HQ verifier
  * after it), and drops a verifier step I can't take because I verified the
- * earlier check, or an approver step because I verified the application, so the limit never hides items I could act on.
+ * earlier check, an approver step because I verified the application, or a Finance step because I verified or approved it, so the limit never hides items I could act on.
  */
 export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
   const mine = p.roles.filter((a) => (STEP_ROLES as readonly Role[]).includes(a.role))
@@ -110,6 +116,8 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
   // An approver step I can't take because I verified this application (the engine's separation-of-duties rule).
   const iVerifiedEver = sql`EXISTS (SELECT 1 FROM ${ev} e WHERE e.application_id = ${a.id} AND e.action = 'verify' AND e.actor_user_id = ${p.userId})
     AND (SELECT v.separate_verifier_approver FROM ${schema.serviceRuleVersions} v WHERE v.id = ${a.ruleVersionId})`
+  // A Finance step I can't take because I verified or approved this application.
+  const iDecidedEver = sql`EXISTS (SELECT 1 FROM ${ev} e WHERE e.application_id = ${a.id} AND e.action IN ('verify', 'approve') AND e.actor_user_id = ${p.userId})`
   const waitingSince = sql<string>`(SELECT max(e.created_at) FROM ${ev} e WHERE e.application_id = ${a.id})`
   const rows = await db
     .select({
@@ -137,6 +145,7 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
         or(...scope),
         sql`NOT (${rs.role} = 'verifier' AND ${iVerifiedThisSubmission})`,
         sql`NOT (${rs.role} = 'approver' AND ${iVerifiedEver})`,
+        sql`NOT (${rs.role} = 'finance' AND ${iDecidedEver})`,
       ),
     )
     .orderBy(asc(waitingSince), asc(a.id))
@@ -160,6 +169,7 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
       status: r.app.status,
       step: { order: r.app.currentStep!, role: r.stepRole },
       claimedSen: r.app.claimedSen,
+      approvedSen: r.app.approvedSen,
       waitingSince: new Date(r.waitingSince).toISOString(),
       slaDays: r.slaDays,
     }))
@@ -229,11 +239,12 @@ export async function getReview(db: AppDb, p: Principal, id: string): Promise<Re
   let cannotAct: string | null = null
   if (!current) cannotAct = 'Nobody can act on this application now.'
   else if (!holdsStep(p, l.app, v.steps, current.stepOrder)) cannotAct = `It is waiting at step ${current.stepOrder}, which is not yours.`
-  else if (!ENABLED_STEP_ROLES.includes(current.role)) cannotAct = 'Actions at this step open in a later release.'
   else if (current.role === 'verifier' && step!.holder === 'hq' && verifiedThisSubmission(events.map((r) => r.e), p.userId)) {
     cannotAct = 'You verified the earlier HR check, so another verifier must do this one.'
   } else if (current.role === 'approver' && v.separateVerifierApprover && events.some(({ e }) => e.action === 'verify' && e.actorUserId === p.userId)) {
     cannotAct = ENGINE_MESSAGES.separation_of_duties
+  } else if (current.role === 'finance' && decidedEarlier(events.map((r) => r.e), p.userId)) {
+    cannotAct = PAYER_DECIDED
   } else {
     actions = current.allowedActions.filter((a) => ENABLED_ACTIONS.includes(a))
     laterActions = current.allowedActions.filter((a) => !ENABLED_ACTIONS.includes(a))
@@ -281,7 +292,10 @@ export const actionInput = z.strictObject({
   comment: z.string().trim().max(2000).optional(),
   /** `approve` only: ringgit as typed, e.g. "1,234.50". Parsed to whole sen on the server. */
   approvedAmount: z.string().trim().max(20).optional(),
-  /** `lastEventId` from the review the user decided on. Needed to approve or reject: a decision counts only for what they saw. */
+  /** `mark_paid` only: the date Finance paid (YYYY-MM-DD) and the Finance system's reference. */
+  paidOn: z.string().trim().max(10).optional(),
+  paymentReference: z.string().trim().max(40).optional(),
+  /** `lastEventId` from the review the user decided on. Needed to approve, reject or mark paid: a decision counts only for what they saw. */
   seenEventId: z.number().int().positive().optional(),
 })
 
@@ -315,6 +329,8 @@ const ENGINE_MESSAGES: Record<Refusal, string> = {
   unknown_reason_code: 'Choose one of the listed reasons.',
 }
 
+const PAYER_DECIDED = 'You verified or approved this application, so another Finance officer must record its payment.'
+
 /**
  * The amount an approval records, in whole sen: more than zero, at most the
  * claim and the pinned cap, and a comment when it is lower than the claim.
@@ -337,6 +353,40 @@ export function approvedAmount(raw: string | undefined, claimedSen: number, capS
   return sen
 }
 
+/** The outbox record of a payment, with the date and reference checked. The amount is the approved one, never the browser's. */
+async function paymentRecord(
+  tx: AppDb,
+  l: Loaded,
+  v: RuleVersion,
+  history: readonly { action: Action; createdAt: Date }[],
+  input: { paidOn?: string; paymentReference?: string },
+  now: Date,
+): Promise<ClaimPaidPayload> {
+  const approval = history.findLast((e) => e.action === 'approve')
+  if (!approval || !l.app.approvedSen) throw new ReviewError('conflict', 'This application has no approved amount to pay.')
+  const approvedOn = malaysiaDate(approval.createdAt)
+  const checked = checkPayment(input.paidOn, input.paymentReference, approvedOn, malaysiaDate(now))
+  if (!checked.ok) throw new ReviewError('invalid', checked.message)
+  const [who] = await tx
+    .select({ serviceNo: schema.users.serviceNo, rcCode: schema.responsibilityCentres.code })
+    .from(schema.users)
+    .innerJoin(schema.responsibilityCentres, eq(schema.responsibilityCentres.id, l.app.rcId))
+    .where(eq(schema.users.id, l.app.applicantUserId))
+  return claimPaidPayload.parse({
+    applicationId: l.app.id,
+    serviceNo: who!.serviceNo,
+    rcCode: who!.rcCode,
+    serviceCode: l.serviceCode,
+    ruleVersion: v.version,
+    circularRef: v.circularRef,
+    claimedSen: l.app.claimedSen,
+    paidSen: l.app.approvedSen,
+    approvedOn,
+    paidOn: checked.paidOn,
+    paymentReference: checked.paymentReference,
+  })
+}
+
 /**
  * Takes one action on an application, in one transaction with the row locked:
  * the access check, the step-holder check, the engine, then the status and one
@@ -349,6 +399,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
   const reasonCode = body.data.reasonCode || null
   const comment = body.data.comment || null
   if (action !== 'approve' && body.data.approvedAmount !== undefined) throw new ReviewError('invalid', 'Only an approval takes an amount.')
+  if (action !== 'mark_paid' && (body.data.paidOn !== undefined || body.data.paymentReference !== undefined)) throw new ReviewError('invalid', 'Only marking paid takes payment details.')
 
   return db.transaction(async (tx) => {
     const l = await loadApplication(tx, id, { lock: true })
@@ -364,10 +415,10 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       throw e
     }
     const history = (await tx
-      .select({ id: schema.workflowEvents.id, action: schema.workflowEvents.action, actorUserId: schema.workflowEvents.actorUserId, actorRole: schema.workflowEvents.actorRole })
+      .select({ id: schema.workflowEvents.id, action: schema.workflowEvents.action, actorUserId: schema.workflowEvents.actorUserId, actorRole: schema.workflowEvents.actorRole, createdAt: schema.workflowEvents.createdAt })
       .from(schema.workflowEvents)
       .where(eq(schema.workflowEvents.applicationId, app.id))
-      .orderBy(asc(schema.workflowEvents.createdAt), asc(schema.workflowEvents.id))) as { id: number; action: Action; actorUserId: string; actorRole: Role }[]
+      .orderBy(asc(schema.workflowEvents.createdAt), asc(schema.workflowEvents.id))) as { id: number; action: Action; actorUserId: string; actorRole: Role; createdAt: Date }[]
     const step = app.currentStep === null ? undefined : v.steps.find((s) => s.stepOrder === app.currentStep)
     const mine = step !== undefined && holdsStep(p, app, v.steps, step.stepOrder)
     const visible = mayViewAsStaff(p, app, v.steps, history)
@@ -382,7 +433,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
     if (step && app.applicantUserId !== p.userId && !mine) {
       throw new ReviewError('not_your_step', 'This step is not yours.', 'wrong_role')
     }
-    if (!ENABLED_ACTIONS.includes(action) || (step && !ENABLED_STEP_ROLES.includes(step.role))) {
+    if (!ENABLED_ACTIONS.includes(action)) {
       throw new ReviewError('not_yet_available', 'This action opens in a later release.')
     }
 
@@ -398,7 +449,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
     }
 
     const seen = body.data.seenEventId
-    if (seen === undefined && step && app.applicantUserId !== p.userId && (action === 'approve' || action === 'reject')) {
+    if (seen === undefined && step && app.applicantUserId !== p.userId && NEEDS_SEEN.includes(action)) {
       throw new ReviewError('invalid', 'Open the application again before you decide.')
     }
     if (seen !== undefined && app.applicantUserId !== p.userId && !history.every((e) => e.id <= seen)) {
@@ -411,12 +462,20 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       { action, actorUserId: p.userId, actorRole: step?.role ?? 'verifier', reasonCode, comment },
       history,
     )
-    if (!t.ok) throw new ReviewError(ENGINE_ERRORS[t.refusal], ENGINE_MESSAGES[t.refusal], t.refusal)
+    if (!t.ok) throw new ReviewError(ENGINE_ERRORS[t.refusal], t.refusal === 'separation_of_duties' && step?.role === 'finance' ? PAYER_DECIDED : ENGINE_MESSAGES[t.refusal], t.refusal)
 
     const approvedSen = action === 'approve' ? approvedAmount(body.data.approvedAmount, app.claimedSen, v.entitlementCapSen, comment, app.approvedSen) : null
-    const auditComment = approvedSen === null ? comment : [`Approved ${formatSen(approvedSen)} of ${formatSen(app.claimedSen)} claimed.`, comment].filter(Boolean).join(' ')
-
     const now = new Date()
+    const payment = action === 'mark_paid' ? await paymentRecord(tx, l, v, history, body.data, now) : null
+    // The audit log is append-only and the other tables are not, so the amounts and payment details go in the event too.
+    const recorded =
+      approvedSen !== null
+        ? `Approved ${formatSen(approvedSen)} of ${formatSen(app.claimedSen)} claimed.`
+        : payment
+          ? `Paid ${formatSen(payment.paidSen)} on ${payment.paidOn}, reference ${payment.paymentReference}.`
+          : null
+    const auditComment = [recorded, comment].filter(Boolean).join(' ') || null
+
     await tx
       .update(schema.applications)
       .set({ status: t.toStatus, currentStep: t.toStep, ...(action === 'approve' ? { approvedSen } : action === 'return' || action === 'reject' ? { approvedSen: null } : {}) })
@@ -433,6 +492,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       channel,
       createdAt: now,
     })
+    if (payment) await tx.insert(schema.integrationOutbox).values({ applicationId: app.id, target: 'hrmis', recordType: CLAIM_PAID, payload: payment, createdAt: now })
     return { id: app.id, status: t.toStatus, currentStep: t.toStep }
   })
 }

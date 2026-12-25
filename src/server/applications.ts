@@ -16,7 +16,7 @@
 // - Nothing is deleted: removing a document marks its row. Links are never
 //   logged or stored.
 import { randomUUID, createHash } from 'node:crypto'
-import { and, asc, count, desc, eq, isNull } from 'drizzle-orm'
+import { and, asc, count, desc, eq, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { DocumentStore } from '../adapters/storage/document-store.ts'
 import * as schema from '../db/schema.ts'
@@ -35,6 +35,7 @@ import type { AppDb } from './rate-limit.ts'
 import { getRuleVersion, getRuleVersionInForce, malaysiaDate, toEngineRule, type RuleVersion } from './rules.ts'
 import { assertServiceOpen, ServiceError, toRulesView, type RulesView } from './services.ts'
 import { mayViewAsStaff } from './step-access.ts'
+import { CLAIM_PAID, claimPaidPayload } from './payment.ts'
 import { checkUploadedFile, parseRinggitToSen } from './upload-file.ts'
 import { decideTransition } from './workflow.ts'
 
@@ -221,6 +222,8 @@ export interface ApplicationView {
   rejection: { reasonCode: string; reasonLabel: string; comment: string; at: string } | null
   /** Once approved: when, and the approver's comment with the amounts (ticket 8). */
   approval: { comment: string; at: string } | null
+  /** Once Finance has marked it paid (ticket 9): the amount and the date Finance paid it (Malaysian date). */
+  payment: { paidSen: number; paidOn: string } | null
 }
 
 async function activeDocuments(db: AppDb, applicationId: string) {
@@ -259,6 +262,15 @@ export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     at: ev.at.toISOString(),
   }
   const amountRequired = needsAmount(v)
+  const [paid] =
+    l.app.status === 'completed'
+      ? await db
+          .select({ payload: schema.integrationOutbox.payload })
+          .from(schema.integrationOutbox)
+          .where(and(eq(schema.integrationOutbox.applicationId, l.app.id), eq(schema.integrationOutbox.recordType, CLAIM_PAID)))
+          .limit(1)
+      : []
+  const payment = paid ? claimPaidPayload.parse(paid.payload) : null
   return {
     id: l.app.id,
     status: l.app.status,
@@ -286,6 +298,7 @@ export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     lastReturn: explains === 'return' && reasoned ? reasoned : null,
     rejection: explains === 'reject' && reasoned ? reasoned : null,
     approval: explains === 'approve' && reasoned ? { comment: reasoned.comment, at: reasoned.at } : null,
+    payment: payment && { paidSen: payment.paidSen, paidOn: payment.paidOn },
   }
 }
 
@@ -297,6 +310,8 @@ export interface ApplicationSummary {
   id: string
   serviceName: string
   status: Status
+  /** Completed by Finance marking it paid, so the page says "Paid" (§6). */
+  paid: boolean
   claimedSen: number
   createdAt: string
   submittedAt: string | null
@@ -305,8 +320,9 @@ export interface ApplicationSummary {
 /** The applicant's own applications, newest first. Ticket 10 adds the timeline. */
 export async function listOwnApplications(db: AppDb, p: Principal): Promise<ApplicationSummary[]> {
   if (!hasRole(p, 'applicant')) return []
+  const paid = sql<boolean>`EXISTS (SELECT 1 FROM ${schema.workflowEvents} e WHERE e.application_id = ${schema.applications.id} AND e.action = 'mark_paid')`
   const rows = await db
-    .select({ app: schema.applications, serviceName: schema.services.name })
+    .select({ app: schema.applications, serviceName: schema.services.name, paid })
     .from(schema.applications)
     .innerJoin(schema.services, eq(schema.services.id, schema.applications.serviceId))
     .where(eq(schema.applications.applicantUserId, p.userId))
@@ -316,6 +332,7 @@ export async function listOwnApplications(db: AppDb, p: Principal): Promise<Appl
     id: r.app.id,
     serviceName: r.serviceName,
     status: r.app.status,
+    paid: r.app.status === 'completed' && r.paid,
     claimedSen: r.app.claimedSen,
     createdAt: r.app.createdAt.toISOString(),
     submittedAt: r.app.submittedAt?.toISOString() ?? null,
