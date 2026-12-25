@@ -228,8 +228,6 @@ dbSuite('ticket 8: approver action, on Postgres', () => {
       expect((await getAs(APPROVER, id)).status).toBe(200)
       const own = (await (await getAs(A, id)).json()) as { application: Record<string, unknown> }
       expect(own.application).toMatchObject({ status: 'sent_to_finance', approvedSen: 25_000, approval: { comment: 'Approved RM 250.00 of RM 250.00 claimed.' }, rejection: null })
-      // Marking paid is ticket 9.
-      expect((await act(FINANCE, id, { action: 'mark_paid' })).status).toBe(409)
     })
 
     it('approves less than claimed with a comment; both amounts are in the audit event', async () => {
