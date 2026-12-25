@@ -30,7 +30,7 @@ import { handleCreateApplication, handleGetApplication, handleSubmit, handleUplo
 import { handleSignIn } from '~/server/auth/handlers'
 import type { Principal } from '~/server/auth/principal'
 import { linkTestAccounts } from '~/server/auth/test-accounts'
-import { holdsStep, stepHolder, verifiedThisSubmission } from '~/server/review'
+import { holdsStep, stepHolder, verifiedThisSubmission } from '~/server/step-access'
 import { handleAction, handleQueue } from '~/server/review-api'
 
 const SECRET = 'synthetic-session-secret-0123456789abcdef'
@@ -296,7 +296,7 @@ dbSuite('ticket 7: verifier queue and return, on Postgres', () => {
       expect((await getAs(APPROVER, id)).status).toBe(404)
       expect(await queueIds(FINANCE)).not.toContain(id)
 
-      // At the approver's step the approver may look (acting opens with ticket 8), and opens medical documents.
+      // At the approver's step the approver may look (acting: ticket 8's tests), and opens medical documents.
       await act(RC_VERIFIER, id, { action: 'verify' })
       await act(HQ_VERIFIER, id, { action: 'verify' })
       const ap = (await (await getAs(APPROVER, id)).json()) as { review: { step: { holder: string }; documents: { docType: string; canOpen: boolean }[] } }
@@ -381,14 +381,6 @@ dbSuite('ticket 7: verifier queue and return, on Postgres', () => {
       // The approver can't see, so can't act on, a claim still at a verifier step.
       expect((await act(APPROVER, id, { action: 'approve' })).status).toBe(404)
       expect(await appRow(id)).toMatchObject({ status: 'submitted', currentStep: 1 })
-    })
-
-    it('approver and Finance actions wait for tickets 8 and 9', async () => {
-      const id = await submittedClaim()
-      await act(RC_VERIFIER, id, { action: 'verify' })
-      await act(HQ_VERIFIER, id, { action: 'verify' })
-      for (const action of ['approve', 'return', 'reject']) expect((await act(APPROVER, id, { action, reasonCode: 'OTHER', comment: 'x' })).status).toBe(409)
-      expect(await appRow(id)).toMatchObject({ status: 'pending_approval' })
     })
 
     it('refuses applicants, signed-out users, cross-site posts, drafts, and acting on a returned item', async () => {
