@@ -57,7 +57,7 @@ export type Refusal =
   | 'not_in_route' // the action isn't allowed at the current step
   | 'wrong_role' // the actor's role isn't the one mapped to the current step
   | 'self_action' // acting on one's own application
-  | 'separation_of_duties' // the approver verified this application
+  | 'separation_of_duties' // the approver verified this application, or the payer verified or approved it
   | 'reason_required' // return or reject without a reason code or comment
   | 'unknown_reason_code' // reason code not in the pinned rule version
 
@@ -103,6 +103,15 @@ function waitingStatus(role: Role): Status {
 function statusesAt(step: EngineStep): Status[] {
   const waiting = waitingStatus(step.role)
   return step.stepOrder === 1 ? ['submitted', waiting] : [waiting]
+}
+
+/**
+ * Whether this person verified or approved the application, in any submission.
+ * They may not also record its payment (ticket 9, approved 25 Dec 2026). A
+ * fixed control, not a rule setting.
+ */
+export function decidedEarlier(history: readonly PriorEvent[], actorUserId: string): boolean {
+  return history.some((e) => (e.action === 'verify' || e.action === 'approve') && e.actorUserId === actorUserId)
 }
 
 function refuse(refusal: Refusal, message: string): Transition {
@@ -154,6 +163,9 @@ export function decideTransition(rule: EngineRule, app: EngineApplication, req: 
     history.some((e) => e.action === 'verify' && e.actorUserId === req.actorUserId)
   ) {
     return refuse('separation_of_duties', 'The approver may not be the person who verified this application')
+  }
+  if (step.role === 'finance' && decidedEarlier(history, req.actorUserId)) {
+    return refuse('separation_of_duties', 'Finance may not act on an application they verified or approved')
   }
 
   if (req.action === 'return' || req.action === 'reject') {

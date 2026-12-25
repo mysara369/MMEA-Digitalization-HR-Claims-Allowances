@@ -28,6 +28,20 @@ Not copied, on purpose: IC number, date of birth, address, salary, bank details,
 | `fullName` | `fullName` | Family member name | The application keeps the patient's name as submitted (ticket 6) |
 | `relationship` | `relationship` (`spouse`, `child`) | Relationship code | Map HRMIS codes onto this list. Eligibility rules (for example a child's age limit) are service rules in the database, not adapter logic; if they need a date of birth, add the field here first |
 
+## Payment record (`integration_outbox`, `record_type` = `claim_paid`)
+
+Written once when Finance marks a claim paid (ticket 9), target `hrmis`. A person exports it (ticket 13); nothing is sent. Shape: `claimPaidPayload` in `src/server/payment.ts`. No names, form answers or documents.
+
+| Payload field | HRMIS field (to confirm) | Notes |
+|---|---|---|
+| `applicationId` | none | eHARMONY's own id, for tracing back |
+| `serviceNo` | Service number (No. Perkhidmatan) | |
+| `rcCode` | Place of duty / PTJ code | At the time of the claim |
+| `serviceCode`, `ruleVersion`, `circularRef` | Claim type and governing rule | The rule version the claim was decided under |
+| `claimedSen`, `paidSen` | Amounts | Whole sen; `paidSen` is the approved amount |
+| `approvedOn`, `paidOn` | Approval and payment dates | Malaysian dates, `YYYY-MM-DD` |
+| `paymentReference` | Payment reference | Typed by Finance from its own system. MMEA Finance to confirm which number |
+
 ## Mock HRMIS API (`/mock-hrmis/v1`)
 
 | Request | Response |

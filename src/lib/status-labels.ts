@@ -14,13 +14,20 @@ const LABELS: Record<string, string> = {
   completed: 'Completed',
 }
 
-export function statusLabel(status: string): string {
+/** `paid`: Finance marked it paid, so Completed reads "Paid" (§6). */
+export function statusLabel(status: string, paid = false): string {
+  if (status === 'completed' && paid) return 'Paid'
   return LABELS[status] ?? status.replace(/_/g, ' ')
 }
 
 /** "2026-12-09T08:15:00Z" → "9 Dec 2026", in Malaysian time. */
 export function formatTimestamp(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' })
+}
+
+/** The Malaysian calendar date, "2026-12-09", for a date box. */
+export function malaysianDay(at: string | Date): string {
+  return new Date(at).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' })
 }
 
 /** 1536000 → "1.5 MB". */

@@ -27,7 +27,7 @@ export function handleQueue(request: Request, deps: AuthDeps): Promise<Response>
 
 /**
  * POST /api/v1/applications/{id}/actions: `{ action, reasonCode?, comment? }`.
- * With `approvedAmount` for `approve`. Tickets 7 and 8: verifier and approver steps.
+ * With `approvedAmount` for `approve`, and `paidOn` and `paymentReference` for `mark_paid`.
  */
 export function handleAction(request: Request, deps: AuthDeps, id: string): Promise<Response> {
   const log = deps.log ?? defaultLog

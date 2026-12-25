@@ -44,7 +44,7 @@ function Page() {
                 <span className="pill pill-mute">{statusLabel(i.status)}</span>
                 <div className="muted small-note">
                   {i.service.name} · {i.rcCode} · {i.applicant.serviceNo}
-                  {i.claimedSen > 0 && ` · ${formatSen(i.claimedSen)}`}
+                  {i.approvedSen !== null ? ` · ${formatSen(i.approvedSen)} approved` : i.claimedSen > 0 && ` · ${formatSen(i.claimedSen)}`}
                 </div>
                 <div className="muted small-note">
                   Step {i.step.order}, {stepLabel(i.step.role)} · waiting {waitingFor(i.waitingSince, now)} (since {formatTimestamp(i.waitingSince)})

@@ -37,7 +37,7 @@ function Page() {
               <Link to="/applications/$id" params={{ id: a.id }}>
                 <b>{a.serviceName}</b>
               </Link>
-              <span className="pill pill-mute">{statusLabel(a.status)}</span>
+              <span className="pill pill-mute">{statusLabel(a.status, a.paid)}</span>
               <div className="muted small-note">
                 {a.submittedAt ? `Submitted ${formatTimestamp(a.submittedAt)}` : `Started ${formatTimestamp(a.createdAt)}`}
                 {a.claimedSen > 0 && ` · ${formatSen(a.claimedSen)}`}
