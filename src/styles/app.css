@@ -13,7 +13,7 @@ h1 { font-size: 1.5rem; margin: 0 0 0.5rem; color: #0b3a6e; }
 .kv div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid #eef1f4; }
 .kv div:last-child { border-bottom: 0; }
 .kv dt { font-weight: 600; }
-.kv dd { margin: 0; text-align: right; word-break: break-all; }
+.kv dd { margin: 0; text-align: right; overflow-wrap: break-word; }
 a { color: #0b5cad; }
 .narrow { max-width: 24rem; }
 .small { font-size: 0.85rem; margin-top: 2rem; }
@@ -72,7 +72,12 @@ a { color: #0b5cad; }
 /* The .form button style is for single-action forms; the application form has several kinds. */
 .app-form .btn { background: #fff; color: #0b5cad; border: 1px solid #0b5cad; }
 .app-form .btn-go { background: #0b5cad; color: #fff; }
+.app-form .btn-bad { background: #fff; color: #b3261e; border-color: #b3261e; }
 .app-form .link-btn { background: none; border: 0; padding: 0.3rem 0; color: #0b5cad; font-weight: 400; }
 .app-form .kv dd { word-break: normal; }
 .app-form textarea { font: inherit; padding: 0.65rem; border: 1px solid #b8c1cc; border-radius: 6px; font-weight: 400; }
+/* A long option (e.g. a reason code's label) must not make the page wider than a phone. */
+.app-form { grid-template-columns: minmax(0, 1fr); }
+.app-form label { min-width: 0; }
+.app-form select, .app-form textarea, .app-form input[type='text'] { width: 100%; max-width: 100%; box-sizing: border-box; }
 .route q { display: block; margin: 0.2rem 0 0.5rem; color: #333; }

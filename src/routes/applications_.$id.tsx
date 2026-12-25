@@ -226,7 +226,7 @@ function EditForm({ a }: { a: ApplicationView }) {
     <div className="form app-form">
       {a.status === 'returned' && (
         <div className="notice" data-testid="returned">
-          <p style={{ margin: 0 }}>This application was returned to you. Fix what the verifier asked for, then submit it again.</p>
+          <p style={{ margin: 0 }}>This application was returned to you. Fix what was asked for, then submit it again.</p>
           {a.lastReturn && (
             <p style={{ margin: '0.5rem 0 0' }}>
               <b>{a.lastReturn.reasonLabel}</b>: {a.lastReturn.comment}
@@ -363,14 +363,33 @@ function EditForm({ a }: { a: ApplicationView }) {
   )
 }
 
+const NEXT: Record<string, string> = {
+  submitted: 'Your RC HR verifier checks it next. You can follow it on My applications.',
+  under_verification: 'HR is checking it. You can follow it on My applications.',
+  pending_approval: 'HR has verified it, and it is waiting for the approving officer.',
+}
+
 function Submitted({ a }: { a: ApplicationView }) {
   const [error, setError] = useState<string | null>(null)
   const labelOf = (key: string) => a.rules.checklist.find((i) => i.key === key)?.label ?? key
   return (
     <div className="app-form">
-      <p className="checkbox-ok" data-testid="submitted">
-        <b>Submitted{a.submittedAt ? ` on ${formatTimestamp(a.submittedAt)}` : ''}.</b> Your RC HR verifier checks it next. You can follow it on My applications.
-      </p>
+      {a.rejection ? (
+        <div className="warnbox" data-testid="rejected">
+          <p style={{ margin: 0 }}>This application was rejected on {formatTimestamp(a.rejection.at)} and is closed.</p>
+          <p style={{ margin: '6px 0 0' }}>
+            <b>{a.rejection.reasonLabel}</b>: {a.rejection.comment}
+          </p>
+        </div>
+      ) : a.approval ? (
+        <div className="checkbox-ok" data-testid="approved">
+          <b>Approved on {formatTimestamp(a.approval.at)}.</b> {a.approval.comment}
+        </div>
+      ) : (
+        <p className="checkbox-ok" data-testid="submitted">
+          <b>Submitted{a.submittedAt ? ` on ${formatTimestamp(a.submittedAt)}` : ''}.</b> {NEXT[a.status] ?? 'You can follow it on My applications.'}
+        </p>
+      )}
       <Details a={a} />
       <h2 className="h2">What you sent</h2>
       <dl className="kv">

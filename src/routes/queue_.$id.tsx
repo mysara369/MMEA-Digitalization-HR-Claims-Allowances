@@ -90,6 +90,12 @@ function Page() {
           <dt>Claimed</dt>
           <dd>{a.claimedSen === null ? '—' : formatSen(a.claimedSen)}</dd>
         </div>
+        {a.approvedSen !== null && (
+          <div>
+            <dt>Approved</dt>
+            <dd>{formatSen(a.approvedSen)}</dd>
+          </div>
+        )}
       </dl>
       {a.rules.entitlementCapSen === null ? (
         <p className="muted small-note">No single cap in this rule version: check item limits against the guide.</p>
@@ -144,18 +150,45 @@ function Page() {
   )
 }
 
+/** 12050 → "120.50", for the amount box. */
+const senToInput = (sen: number) => `${Math.trunc(sen / 100)}.${String(sen % 100).padStart(2, '0')}`
+
+const BUTTONS: Record<string, { label: string; busy: string; className: string }> = {
+  reject: { label: 'Reject', busy: 'Rejecting…', className: 'btn btn-bad' },
+  return: { label: 'Return', busy: 'Returning…', className: 'btn' },
+  verify: { label: 'Verify and forward', busy: 'Verifying…', className: 'btn btn-go' },
+  approve: { label: 'Approve', busy: 'Approving…', className: 'btn btn-go' },
+}
+/** Brings the rejection warning into view: on a phone it opens below the fold. */
+const showInView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
+
+const BUTTON_ORDER = ['reject', 'return', 'verify', 'approve']
+
 function Actions({ r }: { r: ReviewView }) {
   const router = useRouter()
+  const claimedSen = r.application.claimedSen ?? 0
+  const capSen = r.application.rules.entitlementCapSen
+  const maxSen = Math.min(claimedSen, capSen ?? claimedSen, r.application.approvedSen ?? claimedSen)
   const [reasonCode, setReasonCode] = useState('')
   const [comment, setComment] = useState('')
+  const [amount, setAmount] = useState(senToInput(maxSen))
+  const [confirmReject, setConfirmReject] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const canReturn = r.actions.includes('return')
+  const canApprove = r.actions.includes('approve')
+  const canReject = r.actions.includes('reject')
+  const needsReason = canReject ? 'needed to return or reject' : 'needed to return'
 
   async function act(action: string) {
     setError(null)
-    if (action === 'return' && (!reasonCode || !comment.trim())) {
-      setError('Choose a reason and write a comment telling the applicant what to fix.')
+    if ((action === 'return' || action === 'reject') && (!reasonCode || !comment.trim())) {
+      setConfirmReject(false)
+      setError(`Choose a reason and write a comment telling the applicant ${action === 'reject' ? 'why it is rejected' : 'what to fix'}.`)
+      return
+    }
+    // Rejecting ends the application, so it takes a second press.
+    if (action === 'reject' && !confirmReject) {
+      setConfirmReject(true)
       return
     }
     setBusy(action)
@@ -163,22 +196,35 @@ function Actions({ r }: { r: ReviewView }) {
       const res = await fetch(`/api/v1/applications/${r.application.id}/actions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action, ...(action === 'return' ? { reasonCode } : {}), comment: comment.trim() || undefined }),
+        body: JSON.stringify({
+          action,
+          ...(action === 'return' || action === 'reject' ? { reasonCode } : {}),
+          ...(action === 'approve' && claimedSen > 0 ? { approvedAmount: amount } : {}),
+          comment: comment.trim() || undefined,
+          seenEventId: r.lastEventId,
+        }),
       })
       const body = (await res.json().catch(() => ({}))) as { error?: string }
       if (!res.ok) throw new Error(body.error ?? 'The action could not be saved. Please try again.')
       await router.navigate({ to: '/queue' })
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+      setConfirmReject(false)
       setBusy(null)
     }
   }
 
   return (
     <div className="form app-form" data-testid="actions">
-      {canReturn && (
+      {canApprove && claimedSen > 0 && (
         <label>
-          Reason <span className="muted small-note">(needed to return)</span>
+          Approved amount (RM) <span className="muted small-note">(up to {formatSen(maxSen)}; less than claimed needs a comment)</span>
+          <input type="text" inputMode="decimal" autoComplete="off" maxLength={20} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </label>
+      )}
+      {(r.actions.includes('return') || canReject) && (
+        <label>
+          Reason <span className="muted small-note">({needsReason})</span>
           <select value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
             <option value="">Choose a reason</option>
             {r.reasonCodes.map((c) => (
@@ -190,26 +236,36 @@ function Actions({ r }: { r: ReviewView }) {
         </label>
       )}
       <label>
-        Comment <span className="muted small-note">(needed to return; optional to verify)</span>
-        <textarea rows={3} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell the applicant exactly what to fix" />
+        Comment <span className="muted small-note">({needsReason}{r.actions.includes('verify') ? '; optional to verify' : '; the applicant sees it'})</span>
+        <textarea rows={3} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell the applicant exactly what to fix, or why" />
       </label>
+      {r.laterActions.includes('hand_over') && <p className="warnbox">Supporting this application and handing it over to JPA opens in a later release. You can return or reject it now.</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <div className="sticky-actions">
-        {canReturn && (
-          <button type="button" className="btn" disabled={busy !== null} onClick={() => act('return')}>
-            {busy === 'return' ? 'Returning…' : 'Return'}
-          </button>
-        )}
-        {r.actions.includes('verify') && (
-          <button type="button" className="btn btn-go" disabled={busy !== null} onClick={() => act('verify')}>
-            {busy === 'verify' ? 'Verifying…' : 'Verify and forward'}
-          </button>
-        )}
-      </div>
+      {confirmReject ? (
+        <div ref={showInView} role="alertdialog" aria-label="Confirm rejection" data-testid="confirm-reject">
+          <p className="warnbox">Rejecting ends this application. The applicant can't resubmit it and would have to start a new one.</p>
+          <div className="sticky-actions">
+            <button type="button" className="btn" disabled={busy !== null} onClick={() => setConfirmReject(false)}>
+              Go back
+            </button>
+            <button type="button" className="btn btn-bad" disabled={busy !== null} onClick={() => act('reject')}>
+              {busy === 'reject' ? 'Rejecting…' : 'Reject for good'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="sticky-actions">
+          {BUTTON_ORDER.filter((k) => (r.actions as string[]).includes(k)).map((k) => (
+            <button key={k} type="button" className={BUTTONS[k]!.className} disabled={busy !== null} onClick={() => act(k)}>
+              {busy === k ? BUTTONS[k]!.busy : BUTTONS[k]!.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
