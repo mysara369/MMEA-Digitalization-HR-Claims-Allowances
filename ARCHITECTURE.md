@@ -78,6 +78,13 @@ Follows *Build With Me* 4.3: pages, server routes, tables, outside services, and
 
 Notifications are a bell in the page header on every signed-in page (no separate page). The applicant's timeline sits inside "My applications".
 
+**How the timeline and notifications work (ticket 10; decided 25 Dec 2026).**
+- **My applications.** Each application shows its status and who has it now; returned ones come first, with the officer's reason and comment. An application's page adds every dated step from `workflow_events`. Events don't store the step, so it is replayed from the pinned route.
+- **What the applicant sees.** The role and office of whoever acted ("HR verifier, RC20"), never an officer's name; auditors and staff still see names. Only `return`, `reject` and `approve` comments are shown, because the form tells the officer the applicant sees them. A `verify` comment and the `mark_paid` comment are not shown.
+- **Who is notified.** `submit` and every staff action notify the applicant and every active officer who can take the next step: they hold it (`holdsStep`), it isn't their own application, and no earlier decision bars them (`mayTakeStep` in `src/server/step-access.ts`, the same rule as the queue). Rows are written in the action's transaction (`src/server/notifications.ts`). Creating a draft notifies nobody.
+- **What a notification says.** The row holds only the recipient and the event. The wording is made when it is read and names the service and the step, never a person, reason, comment or amount. One about work shows only while the application still waits at that step and the reader still holds it, so it clears for everyone once one officer has acted.
+- **Limits.** The bell loads the newest 100 and refreshes on page load and when the tab is shown again, not live. Steps taken before ticket 10 went live have a timeline but no notifications.
+
 Applicant and approver pages are built for phones first.
 
 ## 4. Server routes and API
@@ -92,11 +99,11 @@ All `/api/v1` routes require authentication and return only the fields the calle
 | `POST /applications/{id}/documents` | Upload (type and size limits, rate-limited) | Owner, while in Draft or Returned |
 | `DELETE /applications/{id}/documents/{documentId}` | Take a document off the application: sets `removed_at`; nothing is deleted from storage | Owner, while in Draft or Returned (ticket 6) |
 | `POST /applications/{id}/submit` | Completeness check, then Submitted | Owner |
-| `GET /applications/{id}` | Detail and timeline | Owner, or an assigned actor (ticket 6: owner only, with the checklist and what's missing; ticket 7 adds assigned actors, ticket 10 the timeline) |
+| `GET /applications/{id}` | Detail and timeline | Owner, or an assigned actor (ticket 6: owner only, with the checklist and what's missing; ticket 7 adds assigned actors; ticket 10 adds `holder` and `timeline` to the owner's view) |
 | `POST /applications/{id}/actions` | `verify`, `return`, `approve` (with `approvedAmount` and `seenEventId`), `reject` (with `seenEventId`), `mark_paid` (with `paidOn`, `paymentReference` and `seenEventId`), `hand_over` | Only the role for the current step; never the applicant |
 | `GET /documents/{id}/link` | Short-lived signed link | Role and sensitivity check |
 | `GET /queue` | My pending work: items waiting at a step I hold, oldest first (ticket 7, §3) | Verifier, approver, Finance |
-| `GET /notifications`, `POST /notifications/{id}/read` | My in-app notifications | The recipient only |
+| `GET /notifications`, `POST /notifications/{id}/read` | My in-app notifications, newest first, with the unread count; mark one read (204) | The recipient only; anyone else gets 404 (ticket 10) |
 | `GET /me/dependants` | Dependants from the HRMIS family record, via the adapter | The signed-in applicant, for their own record only |
 | `GET /reports/tat`, `/reports/volume`, `/reports/amounts` | Dashboard data | Management |
 | `GET /audit` | Audit events | Auditor |
@@ -124,7 +131,7 @@ The OpenAPI spec for these routes is `docs/openapi.yaml` (§10). Status codes an
 | `applications` | applicant, RC, service, **rule version at submit**, status, current step, `claimed_sen`, `approved_sen`, `form_data` | Whole sen (integers). Pinned to the rules in force when submitted. `form_data` holds the answers the checklist conditions read and the patient's name as submitted, flat strings checked against the rule version (ticket 6) |
 | `application_documents` | storage key, type, `sensitivity` (e.g. medical), size, hash, `page_count`, `removed_at` | Files are never in the database. `page_count` feeds the paper-avoided KPI. Never deleted: the app role has no `DELETE` or `TRUNCATE` on it, and a trigger refuses any change to a stored document's record for every role, except setting `removed_at` once (removing it from a draft) and tightening `sensitivity` to medical (`0004`, ticket 6) |
 | `workflow_events` | application, actor, role, action, from → to status, comment, `reason_code` (for returns and rejections), `channel` (phone or desktop), timestamp | **Append-only audit trail.** Also the source of every TAT figure |
-| `notifications` | recipient, event, read flag | In-app channel |
+| `notifications` | recipient, event, `read_at` | In-app channel. One per recipient and event (unique). Wording is made when read (§3) |
 | `guidelines` | Documents and links per service | Centralised references. Not versioned: they are reference copies, and the binding rule text is in the rule version. Pilot rows point at **public** government documents served from `public/guidelines/` (PDF metadata stripped). These static files are the one deliberate exception to sign-in: they are published circulars and blank forms with no personal data, and anyone may already download them from JPA and the Treasury. Anything not public goes through the server with a role check (ticket 6). MMEA's internal BSM-CP documents are never committed (the repository is public); they are cited in `circular_ref` and can move to private storage with signed links after ticket 6 |
 | `integration_outbox` | Outcome records due to HRMIS or JPA, export status | Exported by hand in version 1 |
 | `rate_limit_bucket` | Counters for sign-in, upload, API | Book 4.4. Fixed windows, one atomic upsert per hit; windows older than a day are swept. Keys hold an HMAC of the email or IP, never the value. Limits (ticket 3, `src/server/rate-limit.ts`): sign-in 5 refused attempts per 15 minutes per account (successful sign-ins don't count; unknown accounts are limited like real ones) and 100 attempts per 15 minutes per client address (a remote station may share one IP; the address is the one Vercel sets, never a client-supplied `X-Forwarded-For`), both checked before the password. Accepted trade-off: anyone can lock a known account out of sign-in for 15 minutes with 5 bad attempts; API 120 a minute per user; uploads 30 an hour per user (wired by ticket 6). Over the limit: 429 with `Retry-After` |
