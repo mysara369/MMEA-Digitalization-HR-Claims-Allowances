@@ -59,7 +59,7 @@ export interface Scope {
  * "any": use that only for lists the caller then filters by `scopesFor()`.
  * An assignment with a null RC or service covers every RC or service.
  */
-export function hasRole(p: Principal, role: Role, scope: Scope = {}): boolean {
+export function hasRole(p: Pick<Principal, 'roles'>, role: Role, scope: Scope = {}): boolean {
   return p.roles.some(
     (a) =>
       a.role === role &&

@@ -31,11 +31,13 @@ import { Route as MockHrmisV1SplatRouteImport } from './routes/mock-hrmis/v1/$'
 import { Route as ApiV1ApplicationsIndexRouteImport } from './routes/api/v1/applications/index'
 import { Route as ApiV1ApplicationsIdRouteImport } from './routes/api/v1/applications/$id'
 import { Route as ApiV1MeDependantsRouteImport } from './routes/api/v1/me/dependants'
+import { Route as ApiV1NotificationsIndexRouteImport } from './routes/api/v1/notifications/index'
 import { Route as ApiV1ServicesIndexRouteImport } from './routes/api/v1/services/index'
 import { Route as ApiV1ServicesIdRouteImport } from './routes/api/v1/services/$id'
 import { Route as ApiV1ApplicationsIdActionsRouteImport } from './routes/api/v1/applications/$id/actions'
 import { Route as ApiV1ApplicationsIdSubmitRouteImport } from './routes/api/v1/applications/$id/submit'
 import { Route as ApiV1DocumentsIdLinkRouteImport } from './routes/api/v1/documents/$id/link'
+import { Route as ApiV1NotificationsIdReadRouteImport } from './routes/api/v1/notifications/$id/read'
 import { Route as ApiV1ApplicationsIdDocumentsIndexRouteImport } from './routes/api/v1/applications/$id/documents/index'
 import { Route as ApiV1ApplicationsIdDocumentsDocumentIdRouteImport } from './routes/api/v1/applications/$id/documents/$documentId'
 
@@ -149,6 +151,11 @@ const ApiV1MeDependantsRoute = ApiV1MeDependantsRouteImport.update({
   path: '/dependants',
   getParentRoute: () => ApiV1MeRoute,
 } as any)
+const ApiV1NotificationsIndexRoute = ApiV1NotificationsIndexRouteImport.update({
+  id: '/api/v1/notifications/',
+  path: '/api/v1/notifications/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1ServicesIndexRoute = ApiV1ServicesIndexRouteImport.update({
   id: '/api/v1/services/',
   path: '/api/v1/services/',
@@ -176,6 +183,12 @@ const ApiV1DocumentsIdLinkRoute = ApiV1DocumentsIdLinkRouteImport.update({
   path: '/api/v1/documents/$id/link',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1NotificationsIdReadRoute =
+  ApiV1NotificationsIdReadRouteImport.update({
+    id: '/api/v1/notifications/$id/read',
+    path: '/api/v1/notifications/$id/read',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1ApplicationsIdDocumentsIndexRoute =
   ApiV1ApplicationsIdDocumentsIndexRouteImport.update({
     id: '/documents/',
@@ -213,10 +226,12 @@ export interface FileRoutesByFullPath {
   '/api/v1/me/dependants': typeof ApiV1MeDependantsRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/applications/': typeof ApiV1ApplicationsIndexRoute
+  '/api/v1/notifications/': typeof ApiV1NotificationsIndexRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
   '/api/v1/applications/$id/actions': typeof ApiV1ApplicationsIdActionsRoute
   '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
   '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
+  '/api/v1/notifications/$id/read': typeof ApiV1NotificationsIdReadRoute
   '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
   '/api/v1/applications/$id/documents/': typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
@@ -244,10 +259,12 @@ export interface FileRoutesByTo {
   '/api/v1/me/dependants': typeof ApiV1MeDependantsRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/applications': typeof ApiV1ApplicationsIndexRoute
+  '/api/v1/notifications': typeof ApiV1NotificationsIndexRoute
   '/api/v1/services': typeof ApiV1ServicesIndexRoute
   '/api/v1/applications/$id/actions': typeof ApiV1ApplicationsIdActionsRoute
   '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
   '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
+  '/api/v1/notifications/$id/read': typeof ApiV1NotificationsIdReadRoute
   '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
   '/api/v1/applications/$id/documents': typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
@@ -276,10 +293,12 @@ export interface FileRoutesById {
   '/api/v1/me/dependants': typeof ApiV1MeDependantsRoute
   '/api/v1/services/$id': typeof ApiV1ServicesIdRoute
   '/api/v1/applications/': typeof ApiV1ApplicationsIndexRoute
+  '/api/v1/notifications/': typeof ApiV1NotificationsIndexRoute
   '/api/v1/services/': typeof ApiV1ServicesIndexRoute
   '/api/v1/applications/$id/actions': typeof ApiV1ApplicationsIdActionsRoute
   '/api/v1/applications/$id/submit': typeof ApiV1ApplicationsIdSubmitRoute
   '/api/v1/documents/$id/link': typeof ApiV1DocumentsIdLinkRoute
+  '/api/v1/notifications/$id/read': typeof ApiV1NotificationsIdReadRoute
   '/api/v1/applications/$id/documents/$documentId': typeof ApiV1ApplicationsIdDocumentsDocumentIdRoute
   '/api/v1/applications/$id/documents/': typeof ApiV1ApplicationsIdDocumentsIndexRoute
 }
@@ -309,10 +328,12 @@ export interface FileRouteTypes {
     | '/api/v1/me/dependants'
     | '/api/v1/services/$id'
     | '/api/v1/applications/'
+    | '/api/v1/notifications/'
     | '/api/v1/services/'
     | '/api/v1/applications/$id/actions'
     | '/api/v1/applications/$id/submit'
     | '/api/v1/documents/$id/link'
+    | '/api/v1/notifications/$id/read'
     | '/api/v1/applications/$id/documents/$documentId'
     | '/api/v1/applications/$id/documents/'
   fileRoutesByTo: FileRoutesByTo
@@ -340,10 +361,12 @@ export interface FileRouteTypes {
     | '/api/v1/me/dependants'
     | '/api/v1/services/$id'
     | '/api/v1/applications'
+    | '/api/v1/notifications'
     | '/api/v1/services'
     | '/api/v1/applications/$id/actions'
     | '/api/v1/applications/$id/submit'
     | '/api/v1/documents/$id/link'
+    | '/api/v1/notifications/$id/read'
     | '/api/v1/applications/$id/documents/$documentId'
     | '/api/v1/applications/$id/documents'
   id:
@@ -371,10 +394,12 @@ export interface FileRouteTypes {
     | '/api/v1/me/dependants'
     | '/api/v1/services/$id'
     | '/api/v1/applications/'
+    | '/api/v1/notifications/'
     | '/api/v1/services/'
     | '/api/v1/applications/$id/actions'
     | '/api/v1/applications/$id/submit'
     | '/api/v1/documents/$id/link'
+    | '/api/v1/notifications/$id/read'
     | '/api/v1/applications/$id/documents/$documentId'
     | '/api/v1/applications/$id/documents/'
   fileRoutesById: FileRoutesById
@@ -402,8 +427,10 @@ export interface RootRouteChildren {
   ApiV1ApplicationsIdRoute: typeof ApiV1ApplicationsIdRouteWithChildren
   ApiV1ServicesIdRoute: typeof ApiV1ServicesIdRoute
   ApiV1ApplicationsIndexRoute: typeof ApiV1ApplicationsIndexRoute
+  ApiV1NotificationsIndexRoute: typeof ApiV1NotificationsIndexRoute
   ApiV1ServicesIndexRoute: typeof ApiV1ServicesIndexRoute
   ApiV1DocumentsIdLinkRoute: typeof ApiV1DocumentsIdLinkRoute
+  ApiV1NotificationsIdReadRoute: typeof ApiV1NotificationsIdReadRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -562,6 +589,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1MeDependantsRouteImport
       parentRoute: typeof ApiV1MeRoute
     }
+    '/api/v1/notifications/': {
+      id: '/api/v1/notifications/'
+      path: '/api/v1/notifications'
+      fullPath: '/api/v1/notifications/'
+      preLoaderRoute: typeof ApiV1NotificationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/services/': {
       id: '/api/v1/services/'
       path: '/api/v1/services'
@@ -595,6 +629,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/documents/$id/link'
       fullPath: '/api/v1/documents/$id/link'
       preLoaderRoute: typeof ApiV1DocumentsIdLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/notifications/$id/read': {
+      id: '/api/v1/notifications/$id/read'
+      path: '/api/v1/notifications/$id/read'
+      fullPath: '/api/v1/notifications/$id/read'
+      preLoaderRoute: typeof ApiV1NotificationsIdReadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/applications/$id/documents/': {
@@ -667,8 +708,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1ApplicationsIdRoute: ApiV1ApplicationsIdRouteWithChildren,
   ApiV1ServicesIdRoute: ApiV1ServicesIdRoute,
   ApiV1ApplicationsIndexRoute: ApiV1ApplicationsIndexRoute,
+  ApiV1NotificationsIndexRoute: ApiV1NotificationsIndexRoute,
   ApiV1ServicesIndexRoute: ApiV1ServicesIndexRoute,
   ApiV1DocumentsIdLinkRoute: ApiV1DocumentsIdLinkRoute,
+  ApiV1NotificationsIdReadRoute: ApiV1NotificationsIdReadRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
