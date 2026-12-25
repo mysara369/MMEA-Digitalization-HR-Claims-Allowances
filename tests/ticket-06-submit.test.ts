@@ -360,10 +360,14 @@ dbSuite('ticket 6: submit with private uploads, on Postgres', () => {
       expect(JSON.stringify(a)).not.toContain('storage') // no storage key reaches the browser
     })
 
-    it('gives a short-lived link to the owner, the in-scope verifier and approver, and Finance for non-medical documents', async () => {
+    it('gives a short-lived link to the owner and the in-scope verifier, and to the approver and Finance at their own steps', async () => {
       const { id, medical, receipt } = await readyClaim()
       expect((await submit(id, { form: FORM_1_09_SELF, claimedAmount: '80' })).status).toBe(200)
       const now = Date.now()
+      // Still at HR: not yet for the approver or Finance (ticket 8).
+      for (const who of ['SYN-0201', 'SYN-0301']) expect((await link(receipt, who)).status).toBe(404)
+      const at = (status: 'pending_approval' | 'sent_to_finance', currentStep: number) => db.update(schema.applications).set({ status, currentStep }).where(eq(schema.applications.id, id))
+      await at('pending_approval', 3)
       for (const who of ['SYN-0001', 'SYN-0101', 'SYN-0201']) {
         const res = await link(medical, who)
         expect(res.status).toBe(200)
@@ -372,6 +376,7 @@ dbSuite('ticket 6: submit with private uploads, on Postgres', () => {
         const q = new URL(body.url, ORIGIN).searchParams
         expect((deps.store as LocalTestStore).read(q.get('key')!, q.get('exp')!, q.get('sig')!)?.contentType).toBe('image/jpeg')
       }
+      await at('sent_to_finance', 4)
       expect((await link(receipt, 'SYN-0301')).status).toBe(200)
       // The private log records the issue, never the link.
       const issued = logs.filter((l) => l.event === 'document_link' && l.outcome === 'issued')

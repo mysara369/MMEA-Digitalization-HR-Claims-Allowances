@@ -34,6 +34,7 @@ import { hasRole, type Principal, type Role } from './auth/principal.ts'
 import type { AppDb } from './rate-limit.ts'
 import { getRuleVersion, getRuleVersionInForce, malaysiaDate, toEngineRule, type RuleVersion } from './rules.ts'
 import { assertServiceOpen, ServiceError, toRulesView, type RulesView } from './services.ts'
+import { mayViewAsStaff } from './step-access.ts'
 import { checkUploadedFile, parseRinggitToSen } from './upload-file.ts'
 import { decideTransition } from './workflow.ts'
 
@@ -206,6 +207,8 @@ export interface ApplicationView {
   form: Record<string, string>
   /** Whole sen; null while not entered. */
   claimedSen: number | null
+  /** Whole sen, once approved (ticket 8). */
+  approvedSen: number | null
   amountRequired: boolean
   documents: DocumentView[]
   /** Required items still without a document, for these answers. */
@@ -214,6 +217,10 @@ export interface ApplicationView {
   submittedAt: string | null
   /** While Returned: why, from the latest return event (ticket 7), so the applicant knows what to fix. */
   lastReturn: { reasonCode: string; reasonLabel: string; comment: string; at: string } | null
+  /** Once rejected: why (ticket 8). */
+  rejection: { reasonCode: string; reasonLabel: string; comment: string; at: string } | null
+  /** Once approved: when, and the approver's comment with the amounts (ticket 8). */
+  approval: { comment: string; at: string } | null
 }
 
 async function activeDocuments(db: AppDb, applicationId: string) {
@@ -235,15 +242,22 @@ export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     .where(eq(schema.users.id, l.app.applicantUserId))
   const docs = await activeDocuments(db, l.app.id)
   const form = l.app.formData ?? {}
-  const [ret] =
-    l.app.status === 'returned'
-      ? await db
-          .select({ reasonCode: schema.workflowEvents.reasonCode, comment: schema.workflowEvents.comment, at: schema.workflowEvents.createdAt })
-          .from(schema.workflowEvents)
-          .where(and(eq(schema.workflowEvents.applicationId, l.app.id), eq(schema.workflowEvents.action, 'return')))
-          .orderBy(desc(schema.workflowEvents.createdAt), desc(schema.workflowEvents.id))
-          .limit(1)
-      : []
+  // The latest event that explains where it stands: the return, the rejection or the approval.
+  const explains = l.app.status === 'returned' ? 'return' : l.app.status === 'rejected' ? 'reject' : l.app.status === 'sent_to_finance' || l.app.status === 'completed' ? 'approve' : null
+  const [ev] = explains
+    ? await db
+        .select({ reasonCode: schema.workflowEvents.reasonCode, comment: schema.workflowEvents.comment, at: schema.workflowEvents.createdAt })
+        .from(schema.workflowEvents)
+        .where(and(eq(schema.workflowEvents.applicationId, l.app.id), eq(schema.workflowEvents.action, explains)))
+        .orderBy(desc(schema.workflowEvents.createdAt), desc(schema.workflowEvents.id))
+        .limit(1)
+    : []
+  const reasoned = ev && {
+    reasonCode: ev.reasonCode ?? '',
+    reasonLabel: v.returnReasonCodes.find((r) => r.code === ev.reasonCode)?.label ?? ev.reasonCode ?? '',
+    comment: ev.comment ?? '',
+    at: ev.at.toISOString(),
+  }
   const amountRequired = needsAmount(v)
   return {
     id: l.app.id,
@@ -255,6 +269,7 @@ export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     form,
     // A draft row holds 0 until an amount is saved; show that as "not entered" where an amount is needed.
     claimedSen: l.app.status === 'draft' && l.app.claimedSen === 0 && amountRequired ? null : l.app.claimedSen,
+    approvedSen: l.app.approvedSen,
     amountRequired,
     documents: docs.map((d) => ({
       id: d.id,
@@ -268,14 +283,9 @@ export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
     missing: missingItems(v.checklist, form, new Set(docs.map((d) => d.docType))).map((i) => ({ key: i.key, label: i.label })),
     createdAt: l.app.createdAt.toISOString(),
     submittedAt: l.app.submittedAt?.toISOString() ?? null,
-    lastReturn: ret
-      ? {
-          reasonCode: ret.reasonCode ?? '',
-          reasonLabel: v.returnReasonCodes.find((r) => r.code === ret.reasonCode)?.label ?? ret.reasonCode ?? '',
-          comment: ret.comment ?? '',
-          at: ret.at.toISOString(),
-        }
-      : null,
+    lastReturn: explains === 'return' && reasoned ? reasoned : null,
+    rejection: explains === 'reject' && reasoned ? reasoned : null,
+    approval: explains === 'approve' && reasoned ? { comment: reasoned.comment, at: reasoned.at } : null,
   }
 }
 
@@ -599,6 +609,19 @@ export async function documentLink(
     .leftJoin(schema.serviceRuleVersions, eq(schema.serviceRuleVersions.id, schema.applications.ruleVersionId))
     .where(and(eq(schema.applicationDocuments.id, documentId), isNull(schema.applicationDocuments.removedAt)))
   if (!row || !mayOpenDocument(p, row.app, effectiveSensitivity(row.doc.sensitivity, row.doc.docType, row.checklist), row.access)) throw notFound()
+  // Staff also need to be able to see the application itself (ticket 8): Finance and approvers
+  // can't open files of a claim still at HR. Same rule as the review page.
+  if (row.app.applicantUserId !== p.userId) {
+    const steps = await db
+      .select({ stepOrder: schema.routeSteps.stepOrder, role: schema.routeSteps.role })
+      .from(schema.routeSteps)
+      .where(eq(schema.routeSteps.ruleVersionId, row.app.ruleVersionId!))
+    const history = await db
+      .select({ actorUserId: schema.workflowEvents.actorUserId })
+      .from(schema.workflowEvents)
+      .where(eq(schema.workflowEvents.applicationId, row.app.id))
+    if (!mayViewAsStaff(p, row.app, steps, history)) throw notFound()
+  }
 
   const validUntil = new Date((opts.now ?? new Date()).getTime() + LINK_TTL_SECONDS * 1000)
   let url: string
