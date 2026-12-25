@@ -81,3 +81,30 @@ a { color: #0b5cad; }
 .app-form label { min-width: 0; }
 .app-form select, .app-form textarea, .app-form input[type='text'] { width: 100%; max-width: 100%; box-sizing: border-box; }
 .route q { display: block; margin: 0.2rem 0 0.5rem; color: #333; }
+/* Header bell and the applicant's timeline (ticket 10), after the mockup. */
+.bell { position: relative; }
+.bell summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; }
+.bell summary::-webkit-details-marker { display: none; }
+.bell summary i { position: absolute; top: 0; right: 0; min-width: 1.1rem; padding: 0 0.2rem; box-sizing: border-box; border-radius: 1rem; background: #b3261e; color: #fff; font: 600 0.7rem/1.1rem system-ui, sans-serif; text-align: center; }
+.bell-panel { position: absolute; right: 0; top: 100%; z-index: 10; width: 20rem; max-height: 70vh; overflow-y: auto; box-sizing: border-box; padding: 0.75rem 1rem; background: #fff; color: #1a2433; border: 1px solid #dde2e8; border-radius: 8px; box-shadow: 0 6px 20px #0003; }
+.bell-panel p { margin: 0.5rem 0 0; }
+.bell-panel ul { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.bell-panel li { padding: 0.6rem 0; border-top: 1px solid #eef1f4; }
+.bell-panel li a, .bell-panel li span { display: block; }
+.bell-panel li.unread a { font-weight: 600; }
+@media (max-width: 30rem) {
+  .topbar { position: relative; gap: 0.5rem; }
+  .topbar-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .link-button { flex: none; }
+  .bell { position: static; }
+  .bell summary { position: relative; }
+  .bell-panel { left: 0.5rem; right: 0.5rem; width: auto; }
+}
+.tl { list-style: none; margin: 0.5rem 0 1rem; padding: 0; }
+.tl li { position: relative; padding: 0 0 1rem 1.5rem; }
+.tl li::before { content: ''; position: absolute; left: 0; top: 0.4rem; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #0b5cad; }
+.tl li:not(:last-child)::after { content: ''; position: absolute; left: 0.3rem; top: 1.2rem; bottom: -0.3rem; width: 2px; background: #dde2e8; }
+.tl li.back::before { background: #b26a00; }
+.tl li.end::before { background: #1d7337; }
+.tl span, .tl q { display: block; overflow-wrap: anywhere; }
+.tl q { margin-top: 0.2rem; color: #333; }

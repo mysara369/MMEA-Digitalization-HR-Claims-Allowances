@@ -6,8 +6,8 @@ import { fetchApplication } from '~/functions/applications'
 import { guardPage } from '~/functions/auth'
 import { isRequired, missingItems, needsPatientName, PATIENT_NAME_FIELD, PATIENT_NAME_MAX, PATIENT_RELATIONSHIP_FIELD } from '~/lib/form-fields'
 import { conditionLabel, formatDate, formatSen } from '~/lib/service-labels'
-import { formatBytes, formatTimestamp, statusLabel } from '~/lib/status-labels'
-import type { ApplicationView, DocumentView } from '~/server/applications'
+import { actionLabel, formatBytes, formatTimestamp, statusLabel } from '~/lib/status-labels'
+import type { ApplicationView, DocumentView, OwnApplicationView } from '~/server/applications'
 
 // New application, step 2: the form, uploads and the completeness check
 // (ARCHITECTURE §3; ticket 6). Phone first. Everything shown here comes from
@@ -15,6 +15,8 @@ import type { ApplicationView, DocumentView } from '~/server/applications'
 // conditions from the rule version. The page's own check is a convenience;
 // the server checks completeness, the amount and every file again.
 export const Route = createFileRoute('/applications_/$id')({
+  // The bell links straight from one application to another: start afresh, so nothing typed for one carries to the next.
+  remountDeps: ({ params }) => params,
   beforeLoad: () => guardPage('/applications'),
   loader: async ({ params }) => {
     const data = await fetchApplication({ data: { id: params.id } })
@@ -90,7 +92,9 @@ function Page() {
         </span>{' '}
         <span className="muted small-note">Rule version {a.rules.version}</span>
       </p>
+      <p data-testid="holder">{a.holder ? <>With: <b>{a.holder}</b></> : 'Closed. Nothing more to do.'}</p>
       {EDITABLE.includes(a.status) ? <EditForm key={`${a.id}:${a.status}`} a={a} /> : <Submitted a={a} />}
+      {a.status === 'returned' && <Timeline a={a} />}
       <p>
         <Link to="/applications">Back to my applications</Link>
       </p>
@@ -117,6 +121,32 @@ function Details({ a }: { a: ApplicationView }) {
           <dd>{a.applicant.rcName}</dd>
         </div>
       </dl>
+    </>
+  )
+}
+
+/** Every dated step, oldest first. The payment's own date comes from the payment record, not the event. */
+function Timeline({ a }: { a: OwnApplicationView }) {
+  return (
+    <>
+      <h2 className="h2">Timeline</h2>
+      <ol className="tl" data-testid="timeline">
+        {a.timeline.map((e, i) => (
+          <li key={i} className={e.action === 'return' || e.action === 'reject' ? 'back' : e.action === 'approve' || e.action === 'mark_paid' ? 'end' : undefined}>
+            <b>{e.action === 'mark_paid' ? 'Paid' : e.action === 'submit' && a.timeline.slice(0, i).some((x) => x.action === 'submit') ? 'Resubmitted' : actionLabel(e.action)}</b>
+            <span className="muted small-note">
+              {formatTimestamp(e.at)} · {e.by}
+            </span>
+            {e.action === 'mark_paid' && a.payment && (
+              <span className="small-note">
+                {formatSen(a.payment.paidSen)}, paid on {formatDate(a.payment.paidOn)}
+              </span>
+            )}
+            {e.reasonLabel && <span className="small-note">Reason: {e.reasonLabel}</span>}
+            {e.comment && <q className="small-note">{e.comment}</q>}
+          </li>
+        ))}
+      </ol>
     </>
   )
 }
@@ -369,7 +399,7 @@ const NEXT: Record<string, string> = {
   pending_approval: 'HR has verified it, and it is waiting for the approving officer.',
 }
 
-function Submitted({ a }: { a: ApplicationView }) {
+function Submitted({ a }: { a: OwnApplicationView }) {
   const [error, setError] = useState<string | null>(null)
   const labelOf = (key: string) => a.rules.checklist.find((i) => i.key === key)?.label ?? key
   return (
@@ -398,6 +428,7 @@ function Submitted({ a }: { a: ApplicationView }) {
           <b>Submitted{a.submittedAt ? ` on ${formatTimestamp(a.submittedAt)}` : ''}.</b> {NEXT[a.status] ?? 'You can follow it on My applications.'}
         </p>
       )}
+      <Timeline a={a} />
       <Details a={a} />
       <h2 className="h2">What you sent</h2>
       <dl className="kv">

@@ -17,6 +17,8 @@ import type { ReviewView } from '~/server/review'
 // Ticket 17 adds the Finance print documents (Print Kew.8) to this page, from
 // the pinned rule version's list, once the application reaches their status.
 export const Route = createFileRoute('/queue_/$id')({
+  // The bell links straight from one application to another: start afresh, so nothing typed for one carries to the next.
+  remountDeps: ({ params }) => params,
   beforeLoad: () => guardPage('/queue'),
   loader: async ({ params }) => {
     const data = await fetchReview({ data: { id: params.id } })

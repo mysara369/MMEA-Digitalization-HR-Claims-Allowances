@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
+import { NotificationBell } from '~/components/NotificationBell'
 import type { PageAccess } from '~/server/auth/handlers'
 
 /** Header with the user's name and sign-out, then the page, or a refusal if the role doesn't fit. */
@@ -18,6 +19,7 @@ export function SignedInPage({ access, title, children }: { access: Exclude<Page
           Services
         </Link>
         <span className="topbar-user">{access.fullName}</span>
+        <NotificationBell />
         <button type="button" className="link-button" onClick={signOut} disabled={signingOut}>
           Sign out
         </button>

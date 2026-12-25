@@ -6,7 +6,7 @@ import { formatSen } from '~/lib/service-labels'
 import { formatTimestamp, statusLabel } from '~/lib/status-labels'
 
 // My applications (ARCHITECTURE §3). Ticket 6: the list and a way to start or
-// continue one. Ticket 10 adds the timeline and notifications.
+// continue one. Ticket 10: who has each one now, and what to fix.
 export const Route = createFileRoute('/applications')({
   beforeLoad: () => guardPage('/applications'),
   loader: async () => {
@@ -38,6 +38,12 @@ function Page() {
                 <b>{a.serviceName}</b>
               </Link>
               <span className="pill pill-mute">{statusLabel(a.status, a.paid)}</span>
+              {a.toFix && (
+                <div className="small-note item-missing">
+                  <b>{a.toFix.reasonLabel}</b>: {a.toFix.comment}
+                </div>
+              )}
+              <div className="small-note">{a.holder ? `With: ${a.holder}` : 'Closed'}</div>
               <div className="muted small-note">
                 {a.submittedAt ? `Submitted ${formatTimestamp(a.submittedAt)}` : `Started ${formatTimestamp(a.createdAt)}`}
                 {a.claimedSen > 0 && ` · ${formatSen(a.claimedSen)}`}
