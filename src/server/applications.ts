@@ -32,12 +32,14 @@ import {
 } from '../lib/form-fields.ts'
 import { hasRole, type Principal, type Role } from './auth/principal.ts'
 import type { AppDb } from './rate-limit.ts'
+import { routesOf } from './routes.ts'
 import { getRuleVersion, getRuleVersionInForce, malaysiaDate, toEngineRule, type RuleVersion } from './rules.ts'
 import { assertServiceOpen, ServiceError, toRulesView, type RulesView } from './services.ts'
-import { mayViewAsStaff } from './step-access.ts'
+import { notifyTransition } from './notifications.ts'
+import { holderLabel, mayViewAsStaff, WAITING_STATUSES, type StepLike } from './step-access.ts'
 import { CLAIM_PAID, claimPaidPayload } from './payment.ts'
 import { checkUploadedFile, parseRinggitToSen } from './upload-file.ts'
-import { decideTransition } from './workflow.ts'
+import { decideTransition, FORWARD_ACTIONS, type Action } from './workflow.ts'
 
 export type Channel = (typeof schema.channel.enumValues)[number]
 type Status = (typeof schema.applicationStatus.enumValues)[number]
@@ -302,8 +304,70 @@ export async function viewOf(db: AppDb, l: Loaded): Promise<ApplicationView> {
   }
 }
 
-export async function getOwnApplication(db: AppDb, p: Principal, id: string): Promise<ApplicationView> {
-  return viewOf(db, await loadOwn(db, p, id))
+export interface TimelineEntry {
+  at: string
+  action: Action
+  /** "You", or the step's role and office. Never an officer's name. */
+  by: string
+  reasonLabel: string | null
+  /** Only comments written for the applicant: return, reject and approve. */
+  comment: string | null
+}
+
+/** The owner's view: who has it now, and every dated step (ticket 10). */
+export interface OwnApplicationView extends ApplicationView {
+  /** Null once it is closed. */
+  holder: string | null
+  timeline: TimelineEntry[]
+}
+
+/** Who has the application now, in words for the applicant. Null once nobody needs to act. */
+function currentHolder(app: Pick<AppRow, 'status' | 'currentStep'>, steps: readonly StepLike[], rcCode: string): string | null {
+  if (app.status === 'draft') return 'You (not submitted yet)'
+  if (app.status === 'returned') return 'You (to correct)'
+  if (!(WAITING_STATUSES as readonly Status[]).includes(app.status) || app.currentStep === null) return null
+  return holderLabel(steps, app.currentStep, rcCode)
+}
+
+/** Officers are told the applicant sees these comments. A verify or mark_paid comment stays in the audit trail. */
+const SHARED_COMMENTS: readonly Action[] = ['return', 'reject', 'approve']
+
+/**
+ * The applicant's timeline, oldest first. Events don't store the step, so it
+ * is replayed: a submit starts at the first step, a forward action moves on one.
+ */
+export function buildTimeline(
+  events: readonly { action: Action; comment: string | null; reasonCode: string | null; createdAt: Date }[],
+  rule: { steps: readonly StepLike[]; returnReasonCodes: readonly schema.ReasonCode[] },
+  rcCode: string,
+): TimelineEntry[] {
+  const order = rule.steps.map((s) => s.stepOrder).sort((a, b) => a - b)
+  let at = 0
+  return events.map((e) => {
+    const own = e.action === 'create' || e.action === 'submit'
+    const by = own ? 'You' : holderLabel(rule.steps, order[at] ?? -1, rcCode)
+    if (e.action === 'submit') at = 0
+    else if ((FORWARD_ACTIONS as readonly Action[]).includes(e.action)) at += 1
+    return {
+      at: e.createdAt.toISOString(),
+      action: e.action,
+      by,
+      reasonLabel: e.reasonCode ? (rule.returnReasonCodes.find((r) => r.code === e.reasonCode)?.label ?? e.reasonCode) : null,
+      comment: SHARED_COMMENTS.includes(e.action) ? e.comment : null,
+    }
+  })
+}
+
+export async function getOwnApplication(db: AppDb, p: Principal, id: string): Promise<OwnApplicationView> {
+  const l = await loadOwn(db, p, id)
+  const view = await viewOf(db, l)
+  const v = await rulesFor(db, l)
+  const events = await db
+    .select({ action: schema.workflowEvents.action, comment: schema.workflowEvents.comment, reasonCode: schema.workflowEvents.reasonCode, createdAt: schema.workflowEvents.createdAt })
+    .from(schema.workflowEvents)
+    .where(eq(schema.workflowEvents.applicationId, l.app.id))
+    .orderBy(asc(schema.workflowEvents.createdAt), asc(schema.workflowEvents.id))
+  return { ...view, holder: currentHolder(l.app, v.steps, view.applicant.rcCode), timeline: buildTimeline(events, v, view.applicant.rcCode) }
 }
 
 export interface ApplicationSummary {
@@ -315,19 +379,28 @@ export interface ApplicationSummary {
   claimedSen: number
   createdAt: string
   submittedAt: string | null
+  /** Who has it now, in words; null once it is closed. */
+  holder: string | null
+  /** While Returned: the latest return's reason and the officer's comment. */
+  toFix: { reasonLabel: string; comment: string } | null
 }
 
-/** The applicant's own applications, newest first. Ticket 10 adds the timeline. */
+/** The applicant's own applications: returned ones first, because they wait for the applicant, then newest first. */
 export async function listOwnApplications(db: AppDb, p: Principal): Promise<ApplicationSummary[]> {
   if (!hasRole(p, 'applicant')) return []
   const paid = sql<boolean>`EXISTS (SELECT 1 FROM ${schema.workflowEvents} e WHERE e.application_id = ${schema.applications.id} AND e.action = 'mark_paid')`
+  const returnedFor = sql<string | null>`(SELECT e.reason_code FROM ${schema.workflowEvents} e WHERE e.application_id = ${schema.applications.id} AND e.action = 'return' ORDER BY e.id DESC LIMIT 1)`
+  const returnComment = sql<string | null>`(SELECT e.comment FROM ${schema.workflowEvents} e WHERE e.application_id = ${schema.applications.id} AND e.action = 'return' ORDER BY e.id DESC LIMIT 1)`
   const rows = await db
-    .select({ app: schema.applications, serviceName: schema.services.name, paid })
+    .select({ app: schema.applications, serviceName: schema.services.name, rcCode: schema.responsibilityCentres.code, reasonCodes: schema.serviceRuleVersions.returnReasonCodes, returnedFor, returnComment, paid })
     .from(schema.applications)
     .innerJoin(schema.services, eq(schema.services.id, schema.applications.serviceId))
+    .innerJoin(schema.responsibilityCentres, eq(schema.responsibilityCentres.id, schema.applications.rcId))
+    .leftJoin(schema.serviceRuleVersions, eq(schema.serviceRuleVersions.id, schema.applications.ruleVersionId))
     .where(eq(schema.applications.applicantUserId, p.userId))
-    .orderBy(desc(schema.applications.createdAt))
+    .orderBy(desc(sql`${schema.applications.status} = 'returned'`), desc(schema.applications.createdAt))
     .limit(100)
+  const steps = await routesOf(db, rows.map((r) => r.app.ruleVersionId))
   return rows.map((r) => ({
     id: r.app.id,
     serviceName: r.serviceName,
@@ -336,6 +409,8 @@ export async function listOwnApplications(db: AppDb, p: Principal): Promise<Appl
     claimedSen: r.app.claimedSen,
     createdAt: r.app.createdAt.toISOString(),
     submittedAt: r.app.submittedAt?.toISOString() ?? null,
+    holder: currentHolder(r.app, steps(r.app.ruleVersionId), r.rcCode),
+    toFix: r.app.status === 'returned' ? { reasonLabel: r.reasonCodes?.find((c) => c.code === r.returnedFor)?.label ?? r.returnedFor ?? '', comment: r.returnComment ?? '' } : null,
   }))
 }
 
@@ -552,16 +627,11 @@ export async function submitApplication(db: AppDb, p: Principal, id: string, inp
         submittedAt: l.app.submittedAt ?? now,
       })
       .where(eq(schema.applications.id, l.app.id))
-    await tx.insert(schema.workflowEvents).values({
-      applicationId: l.app.id,
-      actorUserId: p.userId,
-      actorRole: 'applicant',
-      action: 'submit',
-      fromStatus: t.fromStatus,
-      toStatus: t.toStatus,
-      channel,
-      createdAt: now,
-    })
+    const [event] = await tx
+      .insert(schema.workflowEvents)
+      .values({ applicationId: l.app.id, actorUserId: p.userId, actorRole: 'applicant', action: 'submit', fromStatus: t.fromStatus, toStatus: t.toStatus, channel, createdAt: now })
+      .returning({ id: schema.workflowEvents.id })
+    await notifyTransition(tx, { eventId: event!.id, app: l.app, toStep: t.toStep, rule: v, at: now })
     return { id: l.app.id, status: t.toStatus, currentStep: t.toStep, ruleVersion: v.version }
   })
 }

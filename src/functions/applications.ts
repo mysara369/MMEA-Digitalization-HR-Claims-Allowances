@@ -3,7 +3,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { authDepsFromEnv } from '~/server/auth/deps'
 import { authenticate } from '~/server/auth/handlers'
-import { ApplicationError, getOwnApplication, listOwnApplications, type ApplicationSummary, type ApplicationView } from '~/server/applications'
+import { ApplicationError, getOwnApplication, listOwnApplications, type ApplicationSummary, type OwnApplicationView } from '~/server/applications'
 import { listServices } from '~/server/services'
 
 // Page data for My applications and New application (ticket 6). Each runs on
@@ -35,7 +35,7 @@ export const fetchStartableServices = createServerFn({ method: 'GET' }).handler(
 
 export const fetchApplication = createServerFn({ method: 'GET' })
   .validator(z.object({ id: z.string().max(64) }))
-  .handler(async ({ data }): Promise<{ application: ApplicationView } | { signedOut: true } | { notFound: true } | { unavailable: string }> => {
+  .handler(async ({ data }): Promise<{ application: OwnApplicationView } | { signedOut: true } | { notFound: true } | { unavailable: string }> => {
     const deps = depsOrFail()
     const p = await authenticate(getRequest(), deps)
     if (!p) return { signedOut: true }

@@ -30,7 +30,9 @@ import * as schema from '../db/schema.ts'
 import { ApplicationError, effectiveSensitivity, loadApplication, mayOpenDocument, rulesFor, viewOf, type ApplicationView, type Channel, type DocumentView, type Loaded } from './applications.ts'
 import { formatSen } from '../lib/service-labels.ts'
 import type { Principal, Role } from './auth/principal.ts'
+import { notifyTransition } from './notifications.ts'
 import type { AppDb } from './rate-limit.ts'
+import { routesOf } from './routes.ts'
 import { checkPayment, CLAIM_PAID, claimPaidPayload, type ClaimPaidPayload } from './payment.ts'
 import { malaysiaDate, type RuleVersion } from './rules.ts'
 import { decidedAtMyStep, holdsStep, mayViewAsStaff, stepHolder, verifiedThisSubmission, WAITING_STATUSES } from './step-access.ts'
@@ -152,15 +154,11 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
     .limit(QUEUE_LIMIT)
 
   // The routes of the versions in this list, for the step-holder rule.
-  const versionIds = [...new Set(rows.map((r) => r.app.ruleVersionId!))]
-  const steps = versionIds.length
-    ? await db.select({ ruleVersionId: rs.ruleVersionId, stepOrder: rs.stepOrder, role: rs.role }).from(rs).where(inArray(rs.ruleVersionId, versionIds))
-    : []
-  const routeOf = (id: string) => steps.filter((s) => s.ruleVersionId === id)
+  const routeOf = await routesOf(db, rows.map((r) => r.app.ruleVersionId))
 
   // The SQL applies the step-holder rule; this repeats it as a backstop.
   return rows
-    .filter((r) => holdsStep(p, r.app, routeOf(r.app.ruleVersionId!), r.app.currentStep!))
+    .filter((r) => holdsStep(p, r.app, routeOf(r.app.ruleVersionId), r.app.currentStep!))
     .map((r) => ({
       id: r.app.id,
       service: { code: r.serviceCode, name: r.serviceName },
@@ -480,7 +478,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       .update(schema.applications)
       .set({ status: t.toStatus, currentStep: t.toStep, ...(action === 'approve' ? { approvedSen } : action === 'return' || action === 'reject' ? { approvedSen: null } : {}) })
       .where(eq(schema.applications.id, app.id))
-    await tx.insert(schema.workflowEvents).values({
+    const [event] = await tx.insert(schema.workflowEvents).values({
       applicationId: app.id,
       actorUserId: p.userId,
       actorRole: step!.role,
@@ -491,7 +489,8 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       reasonCode: action === 'return' || action === 'reject' ? reasonCode : null,
       channel,
       createdAt: now,
-    })
+    }).returning({ id: schema.workflowEvents.id })
+    await notifyTransition(tx, { eventId: event!.id, app, toStep: t.toStep, rule: v, at: now })
     if (payment) await tx.insert(schema.integrationOutbox).values({ applicationId: app.id, target: 'hrmis', recordType: CLAIM_PAID, payload: payment, createdAt: now })
     return { id: app.id, status: t.toStatus, currentStep: t.toStep }
   })
