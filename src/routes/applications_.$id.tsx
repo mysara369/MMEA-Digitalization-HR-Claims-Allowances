@@ -5,7 +5,7 @@ import { SignedInPage } from '~/components/SignedInPage'
 import { fetchApplication } from '~/functions/applications'
 import { guardPage } from '~/functions/auth'
 import { isRequired, missingItems, needsPatientName, PATIENT_NAME_FIELD, PATIENT_NAME_MAX, PATIENT_RELATIONSHIP_FIELD } from '~/lib/form-fields'
-import { conditionLabel, formatSen } from '~/lib/service-labels'
+import { conditionLabel, formatDate, formatSen } from '~/lib/service-labels'
 import { formatBytes, formatTimestamp, statusLabel } from '~/lib/status-labels'
 import type { ApplicationView, DocumentView } from '~/server/applications'
 
@@ -86,7 +86,7 @@ function Page() {
     <SignedInPage access={access} title={a.service.name}>
       <p>
         <span className="pill pill-mute" data-testid="status">
-          {statusLabel(a.status)}
+          {statusLabel(a.status, a.payment !== null)}
         </span>{' '}
         <span className="muted small-note">Rule version {a.rules.version}</span>
       </p>
@@ -380,6 +380,14 @@ function Submitted({ a }: { a: ApplicationView }) {
           <p style={{ margin: '6px 0 0' }}>
             <b>{a.rejection.reasonLabel}</b>: {a.rejection.comment}
           </p>
+        </div>
+      ) : a.payment ? (
+        <div className="checkbox-ok" data-testid="paid">
+          <b>
+            Paid {formatSen(a.payment.paidSen)} on {formatDate(a.payment.paidOn)}.
+          </b>{' '}
+          Finance paid it through its own system and recorded it here.
+          {a.approval && <p style={{ margin: '6px 0 0' }}>{a.approval.comment}</p>}
         </div>
       ) : a.approval ? (
         <div className="checkbox-ok" data-testid="approved">
