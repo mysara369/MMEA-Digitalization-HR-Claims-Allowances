@@ -1,4 +1,4 @@
-// Work queue, application review, and the verifier's actions (ticket 7;
+// Work queue, application review, and staff actions (tickets 7 and 8;
 // ARCHITECTURE §3 Work queue and Application review, §4 `GET /queue` and
 // `POST /applications/{id}/actions`, §6).
 //
@@ -16,91 +16,30 @@
 // - Every action locks the application row, checks the step holder again,
 //   runs the workflow engine on the pinned rule version, and writes the status
 //   and one audit event in the same transaction.
-// - Ticket 7 takes `verify` and `return` on verifier steps only. Approver and
-//   Finance actions arrive with tickets 8 and 9 and are refused until then.
+// - An approver approves with an amount: never above the claim or the pinned
+//   cap, and a lower amount needs a comment (decided 25 Dec 2026). The amounts
+//   are written into the approve event's comment, because the audit log is
+//   append-only and `applications` is not.
+// - Verifier and approver steps are open (tickets 7 and 8). Finance actions
+//   (ticket 9) and `hand_over` (ticket 13) are refused until then.
 import { and, asc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm'
 import { z } from 'zod'
 import * as schema from '../db/schema.ts'
 import { ApplicationError, effectiveSensitivity, loadApplication, mayOpenDocument, rulesFor, viewOf, type ApplicationView, type Channel, type DocumentView } from './applications.ts'
-import { hasRole, type Principal, type Role } from './auth/principal.ts'
+import { formatSen } from '../lib/service-labels.ts'
+import type { Principal, Role } from './auth/principal.ts'
 import type { AppDb } from './rate-limit.ts'
+import { decidedAtMyStep, holdsStep, mayViewAsStaff, stepHolder, verifiedThisSubmission, WAITING_STATUSES } from './step-access.ts'
+import { parseRinggitToSen } from './upload-file.ts'
 import { decideTransition, STEP_ROLES, type Action, type Refusal, type Status } from './workflow.ts'
 
 const NOT_FOUND = 'Application not found.'
 
-/** Statuses in which an application waits for staff at its current step. */
-export const WAITING_STATUSES = ['submitted', 'under_verification', 'pending_approval', 'sent_to_finance'] as const satisfies readonly Status[]
-
-/** Actions this build accepts. Tickets 8 and 9 widen it. */
-export const ENABLED_ACTIONS: readonly Action[] = ['verify', 'return']
+/** Actions this build accepts. Tickets 9 and 13 widen it. */
+export const ENABLED_ACTIONS: readonly Action[] = ['verify', 'return', 'approve', 'reject']
 
 /** The step roles whose actions this build accepts. */
-const ENABLED_STEP_ROLES: readonly Role[] = ['verifier']
-
-// ---------------------------------------------------------------------------
-// Who holds a step (pure)
-// ---------------------------------------------------------------------------
-
-export interface StepLike {
-  stepOrder: number
-  role: Role
-}
-
-/**
- * Who holds a step:
- * - `rc`: the route's first verifier step: a verifier assigned to the applicant's RC (not an all-RC assignment);
- * - `hq`: a later verifier step: a verifier assigned to every RC;
- * - `scope`: any other step: the role, within the application's RC and service scope.
- */
-export function stepHolder(steps: readonly StepLike[], stepOrder: number): 'rc' | 'hq' | 'scope' {
-  const step = steps.find((s) => s.stepOrder === stepOrder)
-  if (!step || step.role !== 'verifier') return 'scope'
-  const firstVerifier = Math.min(...steps.filter((s) => s.role === 'verifier').map((s) => s.stepOrder))
-  return stepOrder === firstVerifier ? 'rc' : 'hq'
-}
-
-/** Whether `p` holds step `stepOrder` of this application's route. */
-export function holdsStep(p: Principal, app: { rcId: number; serviceId: number }, steps: readonly StepLike[], stepOrder: number): boolean {
-  const step = steps.find((s) => s.stepOrder === stepOrder)
-  if (!step) return false
-  const serviceOk = (a: Principal['roles'][number]) => a.serviceId === null || a.serviceId === app.serviceId
-  switch (stepHolder(steps, stepOrder)) {
-    case 'rc':
-      return p.roles.some((a) => a.role === 'verifier' && a.rcId === app.rcId && serviceOk(a))
-    case 'hq':
-      return p.roles.some((a) => a.role === 'verifier' && a.rcId === null && serviceOk(a))
-    case 'scope':
-      return hasRole(p, step.role, { rcId: app.rcId, serviceId: app.serviceId })
-  }
-}
-
-/**
- * Staff who may open an application: never a draft. A verifier in its RC and
- * service scope may (HR's own file, at either check); anyone else only while
- * they hold its current step, or once they have acted on it. So Finance and
- * the approver don't see claims (and patients' names) still at HR.
- */
-export function mayViewAsStaff(
-  p: Principal,
-  app: { rcId: number; serviceId: number; status: Status; currentStep: number | null },
-  steps: readonly StepLike[],
-  history: readonly { actorUserId: string }[],
-): boolean {
-  if (app.status === 'draft') return false
-  if (hasRole(p, 'verifier', { rcId: app.rcId, serviceId: app.serviceId })) return true
-  const waiting = (WAITING_STATUSES as readonly Status[]).includes(app.status) && app.currentStep !== null
-  if (waiting && holdsStep(p, app, steps, app.currentStep!)) return true
-  return history.some((e) => e.actorUserId === p.userId)
-}
-
-/** Whether `actorUserId` already verified this submission (since the latest submit). */
-export function verifiedThisSubmission(history: readonly { action: Action; actorUserId: string }[], actorUserId: string): boolean {
-  let lastSubmit = -1
-  history.forEach((e, i) => {
-    if (e.action === 'submit') lastSubmit = i
-  })
-  return history.slice(lastSubmit + 1).some((e) => e.action === 'verify' && e.actorUserId === actorUserId)
-}
+const ENABLED_STEP_ROLES: readonly Role[] = ['verifier', 'approver']
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -145,7 +84,7 @@ export const QUEUE_LIMIT = 200
  * The database applies status, step role, RC and service scope and the
  * step-holder rule (RC verifier at the first verifier step, HQ verifier
  * after it), and drops a verifier step I can't take because I verified the
- * earlier check, so the limit never hides items I could act on.
+ * earlier check, or an approver step because I verified the application, so the limit never hides items I could act on.
  */
 export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
   const mine = p.roles.filter((a) => (STEP_ROLES as readonly Role[]).includes(a.role))
@@ -168,6 +107,9 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
   // A verifier step I can't take because I verified the earlier check of this submission.
   const iVerifiedThisSubmission = sql`EXISTS (SELECT 1 FROM ${ev} e WHERE e.application_id = ${a.id} AND e.action = 'verify' AND e.actor_user_id = ${p.userId}
     AND e.id > coalesce((SELECT max(s.id) FROM ${ev} s WHERE s.application_id = ${a.id} AND s.action = 'submit'), 0))`
+  // An approver step I can't take because I verified this application (the engine's separation-of-duties rule).
+  const iVerifiedEver = sql`EXISTS (SELECT 1 FROM ${ev} e WHERE e.application_id = ${a.id} AND e.action = 'verify' AND e.actor_user_id = ${p.userId})
+    AND (SELECT v.separate_verifier_approver FROM ${schema.serviceRuleVersions} v WHERE v.id = ${a.ruleVersionId})`
   const waitingSince = sql<string>`(SELECT max(e.created_at) FROM ${ev} e WHERE e.application_id = ${a.id})`
   const rows = await db
     .select({
@@ -194,6 +136,7 @@ export async function listQueue(db: AppDb, p: Principal): Promise<QueueItem[]> {
         ne(a.applicantUserId, p.userId),
         or(...scope),
         sql`NOT (${rs.role} = 'verifier' AND ${iVerifiedThisSubmission})`,
+        sql`NOT (${rs.role} = 'approver' AND ${iVerifiedEver})`,
       ),
     )
     .orderBy(asc(waitingSince), asc(a.id))
@@ -245,8 +188,12 @@ export interface ReviewView {
   /** The step it waits at, or null once it has left the route (returned, rejected, paid). */
   step: { order: number; role: Role; holder: 'rc' | 'hq' | 'scope' } | null
   history: HistoryEntry[]
+  /** The latest event. Sent back with an action, so a page that has gone stale can't decide. */
+  lastEventId: number
   /** What I may do now. Empty when I can only look. */
   actions: Action[]
+  /** Actions this step allows that open in a later release (e.g. `hand_over`). */
+  laterActions: Action[]
   /** Why I can't act, in words, when `actions` is empty. */
   cannotAct: string | null
   /** From the pinned rule version. */
@@ -278,13 +225,19 @@ export async function getReview(db: AppDb, p: Principal, id: string): Promise<Re
   const step = current ? { order: current.stepOrder, role: current.role, holder: stepHolder(v.steps, current.stepOrder) } : null
 
   let actions: Action[] = []
+  let laterActions: Action[] = []
   let cannotAct: string | null = null
   if (!current) cannotAct = 'Nobody can act on this application now.'
   else if (!holdsStep(p, l.app, v.steps, current.stepOrder)) cannotAct = `It is waiting at step ${current.stepOrder}, which is not yours.`
   else if (!ENABLED_STEP_ROLES.includes(current.role)) cannotAct = 'Actions at this step open in a later release.'
   else if (current.role === 'verifier' && step!.holder === 'hq' && verifiedThisSubmission(events.map((r) => r.e), p.userId)) {
     cannotAct = 'You verified the earlier HR check, so another verifier must do this one.'
-  } else actions = current.allowedActions.filter((a) => ENABLED_ACTIONS.includes(a))
+  } else if (current.role === 'approver' && v.separateVerifierApprover && events.some(({ e }) => e.action === 'verify' && e.actorUserId === p.userId)) {
+    cannotAct = ENGINE_MESSAGES.separation_of_duties
+  } else {
+    actions = current.allowedActions.filter((a) => ENABLED_ACTIONS.includes(a))
+    laterActions = current.allowedActions.filter((a) => !ENABLED_ACTIONS.includes(a))
+  }
 
   // Documents carry a per-document "may open" so the page can say "hidden" instead of failing on click.
   const docRows = await db.select().from(schema.applicationDocuments).where(eq(schema.applicationDocuments.applicationId, l.app.id))
@@ -298,6 +251,7 @@ export async function getReview(db: AppDb, p: Principal, id: string): Promise<Re
     application,
     documents,
     step,
+    lastEventId: Math.max(...events.map(({ e }) => e.id)),
     history: events.map(({ e, actorName }) => ({
       at: e.createdAt.toISOString(),
       action: e.action,
@@ -311,6 +265,7 @@ export async function getReview(db: AppDb, p: Principal, id: string): Promise<Re
       channel: e.channel,
     })),
     actions,
+    laterActions,
     cannotAct,
     reasonCodes: v.returnReasonCodes,
   }
@@ -324,6 +279,10 @@ export const actionInput = z.strictObject({
   action: z.enum(['verify', 'return', 'approve', 'reject', 'mark_paid', 'hand_over']),
   reasonCode: z.string().trim().max(40).optional(),
   comment: z.string().trim().max(2000).optional(),
+  /** `approve` only: ringgit as typed, e.g. "1,234.50". Parsed to whole sen on the server. */
+  approvedAmount: z.string().trim().max(20).optional(),
+  /** `lastEventId` from the review the user decided on. Needed to approve or reject: a decision counts only for what they saw. */
+  seenEventId: z.number().int().positive().optional(),
 })
 
 export type ActionInput = z.input<typeof actionInput>
@@ -351,9 +310,31 @@ const ENGINE_MESSAGES: Record<Refusal, string> = {
   not_in_route: 'That action is not allowed at this step.',
   wrong_role: 'This step is not yours.',
   self_action: 'You cannot act on your own application.',
-  separation_of_duties: 'You verified this application, so another officer must approve it.',
-  reason_required: 'Choose a reason and write a comment telling the applicant what to fix.',
+  separation_of_duties: 'You verified this application, so another officer must decide it.',
+  reason_required: 'Choose a reason and write a comment explaining it to the applicant.',
   unknown_reason_code: 'Choose one of the listed reasons.',
+}
+
+/**
+ * The amount an approval records, in whole sen: more than zero, at most the
+ * claim and the pinned cap, and a comment when it is lower than the claim.
+ * Null when the application claims no amount. On a route with two approver
+ * steps, the second can't approve more than the first.
+ */
+export function approvedAmount(raw: string | undefined, claimedSen: number, capSen: number | null, comment: string | null, earlierApprovedSen: number | null = null): number | null {
+  if (claimedSen === 0) {
+    if (raw) throw new ReviewError('invalid', 'This application has no amount to approve.')
+    return null
+  }
+  if (!raw) throw new ReviewError('invalid', 'Enter the amount you are approving.')
+  const sen = parseRinggitToSen(raw)
+  if (sen === null) throw new ReviewError('invalid', 'Enter the amount in ringgit, for example 120.50.')
+  if (sen === 0) throw new ReviewError('invalid', 'The approved amount must be more than RM 0.00. To approve nothing, reject the application.')
+  if (sen > claimedSen) throw new ReviewError('invalid', `The approved amount can't be more than the ${formatSen(claimedSen)} claimed.`)
+  if (capSen !== null && sen > capSen) throw new ReviewError('invalid', `The approved amount can't be more than the ${formatSen(capSen)} limit in the rules for this application.`)
+  if (earlierApprovedSen !== null && sen > earlierApprovedSen) throw new ReviewError('invalid', `The approved amount can't be more than the ${formatSen(earlierApprovedSen)} already approved.`)
+  if (sen < claimedSen && !comment) throw new ReviewError('invalid', 'Write a comment telling the applicant why you are approving less than they claimed.')
+  return sen
 }
 
 /**
@@ -367,6 +348,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
   const { action } = body.data
   const reasonCode = body.data.reasonCode || null
   const comment = body.data.comment || null
+  if (action !== 'approve' && body.data.approvedAmount !== undefined) throw new ReviewError('invalid', 'Only an approval takes an amount.')
 
   return db.transaction(async (tx) => {
     const l = await loadApplication(tx, id, { lock: true })
@@ -382,15 +364,22 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       throw e
     }
     const history = (await tx
-      .select({ action: schema.workflowEvents.action, actorUserId: schema.workflowEvents.actorUserId })
+      .select({ id: schema.workflowEvents.id, action: schema.workflowEvents.action, actorUserId: schema.workflowEvents.actorUserId, actorRole: schema.workflowEvents.actorRole })
       .from(schema.workflowEvents)
       .where(eq(schema.workflowEvents.applicationId, app.id))
-      .orderBy(asc(schema.workflowEvents.createdAt), asc(schema.workflowEvents.id))) as { action: Action; actorUserId: string }[]
-    if (!mayViewAsStaff(p, app, v.steps, history)) throw new ReviewError('not_found', NOT_FOUND)
-
+      .orderBy(asc(schema.workflowEvents.createdAt), asc(schema.workflowEvents.id))) as { id: number; action: Action; actorUserId: string; actorRole: Role }[]
     const step = app.currentStep === null ? undefined : v.steps.find((s) => s.stepOrder === app.currentStep)
+    const mine = step !== undefined && holdsStep(p, app, v.steps, step.stepOrder)
+    const visible = mayViewAsStaff(p, app, v.steps, history)
+    // My step was decided first (two approvers at once): "moved on". Someone who can't see the application
+    // gets that only while that decision is the latest event; otherwise "not found", as on the review page.
+    if (app.applicantUserId !== p.userId && !mine && decidedAtMyStep(p, app, v.steps, visible ? history : history.slice(-1))) {
+      throw new ReviewError('conflict', ENGINE_MESSAGES.invalid_state, 'invalid_state')
+    }
+    if (!visible) throw new ReviewError('not_found', NOT_FOUND)
+
     // Whose step it is comes before whether its actions are open yet, so the answer is the same for every action.
-    if (step && app.applicantUserId !== p.userId && !holdsStep(p, app, v.steps, step.stepOrder)) {
+    if (step && app.applicantUserId !== p.userId && !mine) {
       throw new ReviewError('not_your_step', 'This step is not yours.', 'wrong_role')
     }
     if (!ENABLED_ACTIONS.includes(action) || (step && !ENABLED_STEP_ROLES.includes(step.role))) {
@@ -402,6 +391,18 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       if (step.role === 'verifier' && stepHolder(v.steps, step.stepOrder) === 'hq' && verifiedThisSubmission(history, p.userId)) {
         throw new ReviewError('not_your_step', 'You verified the earlier HR check, so another verifier must do this one.', 'same_verifier')
       }
+      // The engine refuses a forward action here; return and reject are refused too, so this person decides nothing (and the page offers nothing).
+      if (step.role === 'approver' && v.separateVerifierApprover && history.some((e) => e.action === 'verify' && e.actorUserId === p.userId)) {
+        throw new ReviewError('not_your_step', ENGINE_MESSAGES.separation_of_duties, 'separation_of_duties')
+      }
+    }
+
+    const seen = body.data.seenEventId
+    if (seen === undefined && step && app.applicantUserId !== p.userId && (action === 'approve' || action === 'reject')) {
+      throw new ReviewError('invalid', 'Open the application again before you decide.')
+    }
+    if (seen !== undefined && app.applicantUserId !== p.userId && !history.every((e) => e.id <= seen)) {
+      throw new ReviewError('conflict', ENGINE_MESSAGES.invalid_state, 'invalid_state')
     }
 
     const t = decideTransition(
@@ -412,8 +413,14 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
     )
     if (!t.ok) throw new ReviewError(ENGINE_ERRORS[t.refusal], ENGINE_MESSAGES[t.refusal], t.refusal)
 
+    const approvedSen = action === 'approve' ? approvedAmount(body.data.approvedAmount, app.claimedSen, v.entitlementCapSen, comment, app.approvedSen) : null
+    const auditComment = approvedSen === null ? comment : [`Approved ${formatSen(approvedSen)} of ${formatSen(app.claimedSen)} claimed.`, comment].filter(Boolean).join(' ')
+
     const now = new Date()
-    await tx.update(schema.applications).set({ status: t.toStatus, currentStep: t.toStep }).where(eq(schema.applications.id, app.id))
+    await tx
+      .update(schema.applications)
+      .set({ status: t.toStatus, currentStep: t.toStep, ...(action === 'approve' ? { approvedSen } : action === 'return' || action === 'reject' ? { approvedSen: null } : {}) })
+      .where(eq(schema.applications.id, app.id))
     await tx.insert(schema.workflowEvents).values({
       applicationId: app.id,
       actorUserId: p.userId,
@@ -421,7 +428,7 @@ export async function actOnApplication(db: AppDb, p: Principal, id: string, inpu
       action,
       fromStatus: t.fromStatus,
       toStatus: t.toStatus,
-      comment,
+      comment: auditComment,
       reasonCode: action === 'return' || action === 'reject' ? reasonCode : null,
       channel,
       createdAt: now,
